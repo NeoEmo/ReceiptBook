@@ -25,6 +25,7 @@ replay_pid*
 
 # IDE and generated build files
 .idea/
+.vscode/
 .gradle/
 build/
 bin/
