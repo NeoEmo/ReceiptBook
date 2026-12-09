@@ -8,7 +8,7 @@ public enum Unit {
 	MILLILITER("мл"),
 	PIECE("шт"),
 	TEASPOON("ч. л."),
-	TABLESPOON("ст. л."),;
+	TABLESPOON("ст. л.");
 	private final String russianName;
 
 	Unit(String russianName) {

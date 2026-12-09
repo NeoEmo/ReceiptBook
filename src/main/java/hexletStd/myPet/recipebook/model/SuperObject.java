@@ -1,13 +1,27 @@
 package hexletStd.myPet.recipebook.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.MappedSuperclass;
 import java.util.Objects;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.proxy.HibernateProxy;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
+@MappedSuperclass
 public abstract class SuperObject implements BaseEntity {
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	@Column(nullable = false)
+	@JdbcTypeCode(SqlTypes.BIGINT)
+	private Long id;
+
 	@Override
 	public final boolean equals(Object object) {
 		if (this == object) {

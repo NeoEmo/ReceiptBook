@@ -8,7 +8,7 @@ public enum Cuisine {
 	RUSSIAN("Русская"),
 	ASIAN("Азиатская"),
 	EUROPEAN("Европейская"),
-	AMERICAN("Американская"),;
+	AMERICAN("Американская");
 	private final String russianName;
 
 	Cuisine(String russianName) {

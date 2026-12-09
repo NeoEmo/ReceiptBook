@@ -6,7 +6,7 @@ import lombok.Getter;
 public enum Difficulty {
 	EASY("Легко"),
 	MEDIUM("Средне"),
-	HARD("Сложно"),;
+	HARD("Сложно");
 	private final String russianName;
 
 	Difficulty(String russianName) {
