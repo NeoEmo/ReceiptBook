@@ -1,0 +1,26 @@
+package hexletStd.myPet.recipebook.dto.recipe;
+
+import hexletStd.myPet.recipebook.model.enums.Cuisine;
+import hexletStd.myPet.recipebook.model.enums.Difficulty;
+import java.util.List;
+import java.util.Set;
+import lombok.Getter;
+import lombok.Setter;
+import org.openapitools.jackson.nullable.JsonNullable;
+
+@Getter
+@Setter
+public class RecipePatchDTO {
+	private JsonNullable<String> title;
+	private JsonNullable<String> description;
+	private JsonNullable<Long> categoryId;
+	private JsonNullable<Difficulty> difficulty;
+	private JsonNullable<Cuisine> cuisine;
+	private JsonNullable<Integer> portions;
+	private JsonNullable<Integer> calories;
+	private JsonNullable<Integer> time;
+	private JsonNullable<String> sources;
+	private JsonNullable<Set<Long>> tagIds;
+	private JsonNullable<List<StepCreateDTO>> steps;
+	private JsonNullable<List<RecipeIngredientCreateDTO>> ingredients;
+}
