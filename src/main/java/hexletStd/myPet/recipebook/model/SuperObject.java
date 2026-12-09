@@ -12,16 +12,31 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.proxy.HibernateProxy;
 import org.hibernate.type.SqlTypes;
 
+/**
+ * Базовый класс JPA-сущностей с автогенерируемым идентификатором.
+ * <p>
+ * Содержит общую реализацию {@link #equals(Object)} и {@link #hashCode()},
+ * учитывающую Hibernate-прокси. Наследуется всеми сущностями приложения.
+ */
 @Getter
 @Setter
 @MappedSuperclass
 public abstract class SuperObject implements BaseEntity {
+	/**
+	 * Уникальный идентификатор сущности, генерируется базой данных.
+	 */
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	@Column(nullable = false)
 	@JdbcTypeCode(SqlTypes.BIGINT)
 	private Long id;
 
+	/**
+	 * Сравнивает сущности по фактическому классу и идентификатору.
+	 * <p>
+	 * Корректно работает с Hibernate-прокси. Несохранённые сущности
+	 * с {@code null} в идентификаторе не считаются равными.
+	 */
 	@Override
 	public final boolean equals(Object object) {
 		if (this == object) {
@@ -46,6 +61,11 @@ public abstract class SuperObject implements BaseEntity {
 		return getId() != null && Objects.equals(getId(), that.getId());
 	}
 
+	/**
+	 * Возвращает хеш-код на основе фактического класса сущности.
+	 * <p>
+	 * Для Hibernate-прокси используется класс сохраняемой сущности.
+	 */
 	@Override
 	public final int hashCode() {
 		return this instanceof HibernateProxy

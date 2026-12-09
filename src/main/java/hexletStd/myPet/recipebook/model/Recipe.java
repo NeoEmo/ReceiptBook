@@ -23,32 +23,100 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * Сущность рецепта.
+ * <p>
+ * Рецепт входит в книгу, имеет автора, категорию, теги, шаги и ингредиенты.
+ * Для обмена данными используются DTO:
+ * <ul>
+ *   <li>{@code RecipeDTO} — полное представление рецепта в ответах;</li>
+ *   <li>{@code RecipeCreateDTO} — создание рецепта;</li>
+ *   <li>{@code RecipePatchDTO} — частичное обновление; переданные коллекции шагов и ингредиентов
+ *       заменяются целиком;</li>
+ *   <li>{@code RecipeParamsDTO} — параметры фильтрации и сортировки списка;</li>
+ *   <li>{@code StepDTO} и {@code StepCreateDTO} — шаги рецепта;</li>
+ *   <li>{@code RecipeIngredientDTO} и {@code RecipeIngredientCreateDTO} — ингредиенты рецепта.</li>
+ * </ul>
+ * Списки рецептов возвращаются в {@code PageDTO<RecipeDTO>}.
+ */
 @Entity
 @EntityListeners(AuditingEntityListener.class)
 @Getter
 @Setter
 @Table(name = "recipes")
 public class Recipe extends SuperObject {
+	/**
+	 * Название рецепта.
+	 */
 	private String title;
+
+	/**
+	 * Описание рецепта.
+	 */
 	private String description;
+
+	/**
+	 * Категория блюда.
+	 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "category_id")
 	private Category category;
+
+	/**
+	 * Сложность приготовления.
+	 */
 	@Enumerated(EnumType.STRING)
 	private Difficulty difficulty;
+
+	/**
+	 * Количество порций.
+	 */
 	private int portions;
+
+	/**
+	 * Калорийность рецепта.
+	 */
 	private int calories;
+
+	/**
+	 * Время приготовления.
+	 */
 	private int time;
+
+	/**
+	 * Автор рецепта.
+	 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "author_id")
 	private User author;
+
+	/**
+	 * URL иконки рецепта. Зарезервировано для будущей функциональности и пока не используется в DTO.
+	 */
 	@Column(name = "icon_url")
 	private String iconUrl;
+
+	/**
+	 * Дата и время создания рецепта.
+	 */
 	@CreatedDate
 	private LocalDateTime createdAt;
+
+	/**
+	 * Дата и время последнего обновления рецепта.
+	 */
 	@LastModifiedDate
 	private LocalDateTime updatedAt;
+
+	/**
+	 * Рейтинг рецепта. Зарезервировано для будущей функциональности отзывов;
+	 * в DTO прототипа не выводится.
+	 */
 	private double rating;
+
+	/**
+	 * Теги рецепта; связь многие-ко-многим через таблицу {@code recipe_tags}.
+	 */
 	@ManyToMany
 	@JoinTable(
 			name = "recipe_tags",
@@ -56,14 +124,34 @@ public class Recipe extends SuperObject {
 			inverseJoinColumns = @JoinColumn(name = "tag_id")
 	)
 	private List<Tag> tags;
+
+	/**
+	 * Источники, откуда взят рецепт.
+	 */
 	private String sources;
+
+	/**
+	 * Книга, к которой относится рецепт.
+	 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "book_id")
 	private Book book;
+
+	/**
+	 * Шаги приготовления; удаляются вместе с рецептом.
+	 */
 	@OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<Step> steps;
+
+	/**
+	 * Ингредиенты рецепта с количеством и единицами измерения; удаляются вместе с рецептом.
+	 */
 	@OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<RecipeIngredient> recipeIngredients;
+
+	/**
+	 * Кухня.
+	 */
 	@Enumerated(EnumType.STRING)
 	private Cuisine cuisine;
 }

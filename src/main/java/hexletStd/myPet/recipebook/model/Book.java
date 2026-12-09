@@ -19,25 +19,68 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * Сущность книги рецептов.
+ * <p>
+ * Книга принадлежит автору, содержит рецепты и теги. Для работы с ней используются DTO:
+ * <ul>
+ *   <li>{@code BookDTO} — представление книги в ответах, включая количество рецептов;</li>
+ *   <li>{@code BookCreateDTO} — создание книги;</li>
+ *   <li>{@code BookPatchDTO} — частичное обновление книги;</li>
+ *   <li>{@code BookParamsDTO} — параметры фильтрации и сортировки списка.</li>
+ * </ul>
+ * Списки книг возвращаются в {@code PageDTO<BookDTO>}.
+ */
 @Entity
 @EntityListeners(AuditingEntityListener.class)
 @Getter
 @Setter
 @Table(name = "books")
 public class Book extends SuperObject {
+	/**
+	 * Название книги.
+	 */
 	private String title;
+
+	/**
+	 * Описание книги.
+	 */
 	private String description;
+
+	/**
+	 * URL иконки книги. Зарезервировано для будущей функциональности и пока не используется в DTO.
+	 */
 	@Column(name = "icon_url")
 	private String iconUrl;
+
+	/**
+	 * Рецепты, входящие в книгу. При удалении книги удаляются вместе с ней.
+	 */
 	@OneToMany(mappedBy = "book", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<Recipe> recipes;
+
+	/**
+	 * Автор книги.
+	 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "author_id")
 	private User author;
+
+	/**
+	 * Дата и время создания книги.
+	 */
 	@CreatedDate
 	private LocalDateTime createdAt;
+
+	/**
+	 * Дата и время последнего обновления книги.
+	 */
 	@LastModifiedDate
 	private LocalDateTime updatedAt;
+
+	/**
+	 * Теги книги; связь многие-ко-многим через таблицу {@code book_tags}.
+	 */
 	@ManyToMany
 	@JoinTable(
 			name = "book_tags",

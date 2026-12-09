@@ -7,11 +7,23 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * Сущность ингредиента.
+ * <p>
+ * Ингредиенты общие для всех рецептов. Для работы с ними используются DTO:
+ * <ul>
+ *   <li>{@code IngredientDTO} — представление ингредиента в ответах;</li>
+ *   <li>{@code IngredientCreateDTO} — создание нового ингредиента.</li>
+ * </ul>
+ */
 @Entity
 @EntityListeners(AuditingEntityListener.class)
 @Getter
 @Setter
 @Table(name = "ingredients")
 public class Ingredient extends SuperObject {
+	/**
+	 * Название ингредиента.
+	 */
 	private String name;
 }
