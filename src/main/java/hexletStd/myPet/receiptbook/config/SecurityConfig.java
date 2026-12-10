@@ -1,0 +1,104 @@
+package hexletstd.mypet.receiptbook.config;
+
+import hexletstd.mypet.receiptbook.security.CustomUserDetailsService;
+import java.util.List;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
+public class SecurityConfig {
+	private final CustomUserDetailsService userDetailsService;
+	private final PasswordEncoder encoder;
+	private final JwtDecoder decoder;
+
+	public SecurityConfig(
+			CustomUserDetailsService userDetailsService,
+			PasswordEncoder encoder,
+			JwtDecoder decoder
+	) {
+		this.userDetailsService = userDetailsService;
+		this.encoder = encoder;
+		this.decoder = decoder;
+	}
+
+	@Bean
+	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+		http
+			.csrf(AbstractHttpConfigurer::disable)
+		 .authorizeHttpRequests(auth -> auth
+		 	.requestMatchers("/error", "/h2-console", "/h2-console/**")
+		  .permitAll()
+		  .requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login")
+		  .permitAll()
+		  .requestMatchers(HttpMethod.GET, "/api/categories", "/api/tags", "/api/ingredients")
+		  .permitAll()
+		  .requestMatchers(HttpMethod.GET, "/api/books", "/api/books/**", "/api/recipes", "/api/recipes/**")
+		  .permitAll()
+		  .anyRequest()
+		  .authenticated())
+		 .headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
+		 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+		 .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt
+		 	.decoder(decoder)
+		  .jwtAuthenticationConverter(jwtAuthenticationConverter())))
+		 .cors(cors -> cors.configurationSource(corsConfigurationSource()));
+		return http.build();
+	}
+
+	@Bean
+	public AuthenticationProvider daoAuthProvider() {
+		var provider = new DaoAuthenticationProvider(userDetailsService);
+		provider.setPasswordEncoder(encoder);
+		return provider;
+	}
+
+	@Bean
+	public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+		return config.getAuthenticationManager();
+	}
+
+	@Bean
+	public JwtAuthenticationConverter jwtAuthenticationConverter() {
+		var authorities = new JwtGrantedAuthoritiesConverter();
+		authorities.setAuthoritiesClaimName("roles");
+		authorities.setAuthorityPrefix("ROLE_");
+		var converter = new JwtAuthenticationConverter();
+		converter.setJwtGrantedAuthoritiesConverter(authorities);
+		return converter;
+	}
+
+	@Bean
+	public CorsConfigurationSource corsConfigurationSource() {
+		CorsConfiguration config = new CorsConfiguration();
+		config.setAllowedOriginPatterns(List.of("*"));
+		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+		config.setAllowedHeaders(List.of("*"));
+		config.setExposedHeaders(List.of("Location"));
+		config.setAllowCredentials(false);
+
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", config);
+		return source;
+	}
+}
