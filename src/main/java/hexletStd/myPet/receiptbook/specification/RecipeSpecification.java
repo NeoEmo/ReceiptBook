@@ -1,0 +1,101 @@
+package hexletstd.mypet.receiptbook.specification;
+
+import hexletstd.mypet.receiptbook.dto.recipe.RecipeParamsDTO;
+import hexletstd.mypet.receiptbook.model.Book;
+import hexletstd.mypet.receiptbook.model.Recipe;
+import hexletstd.mypet.receiptbook.model.Tag;
+import hexletstd.mypet.receiptbook.model.User;
+import hexletstd.mypet.receiptbook.model.enums.BookVisibility;
+import hexletstd.mypet.receiptbook.model.enums.Cuisine;
+import hexletstd.mypet.receiptbook.model.enums.Difficulty;
+import hexletstd.mypet.receiptbook.model.enums.Role;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Component;
+
+@Component
+public class RecipeSpecification {
+	public Specification<Recipe> build(RecipeParamsDTO params, User currentUser) {
+		return withVisibility(currentUser)
+			.and(withQuery(params.getQ()))
+		 .and(withBookId(params.getBookId()))
+		 .and(withCategoryId(params.getCategoryId()))
+		 .and(withTagId(params.getTagId()))
+		 .and(withDifficulty(params.getDifficulty()))
+		 .and(withCuisine(params.getCuisine()))
+		 .and(withAuthorId(params.getAuthorId()));
+	}
+
+	private Specification<Recipe> withVisibility(User currentUser) {
+		return (root, query, cb) -> {
+			if (currentUser != null && currentUser.getRole() == Role.ADMIN) {
+				return cb.conjunction();
+			}
+
+			Join<Recipe, Book> book = root.join("book");
+			List<Predicate> predicates = new ArrayList<>();
+			predicates.add(cb.equal(book.get("visibility"), BookVisibility.PUBLIC));
+			if (currentUser != null) {
+				predicates.add(cb.equal(book.get("author").get("id"), currentUser.getId()));
+			}
+			return cb.or(predicates.toArray(new Predicate[0]));
+		};
+	}
+
+	private Specification<Recipe> withQuery(String q) {
+		return (root, query, cb) -> {
+			if (q == null || q.isBlank()) {
+				return cb.conjunction();
+			}
+
+			String pattern = "%" + q.trim().toLowerCase() + "%";
+			return cb.or(
+					cb.like(cb.lower(root.get("title")), pattern),
+					cb.like(cb.lower(root.get("description")), pattern)
+			);
+		};
+	}
+
+	private Specification<Recipe> withBookId(Long bookId) {
+		return (root, query, cb) -> bookId == null
+				? cb.conjunction()
+				: cb.equal(root.get("book").get("id"), bookId);
+	}
+
+	private Specification<Recipe> withCategoryId(Long categoryId) {
+		return (root, query, cb) -> categoryId == null
+				? cb.conjunction()
+				: cb.equal(root.get("category").get("id"), categoryId);
+	}
+
+	private Specification<Recipe> withTagId(Long tagId) {
+		return (root, query, cb) -> {
+			if (tagId == null) {
+				return cb.conjunction();
+			}
+
+			Join<Recipe, Tag> join = root.join("tags");
+			query.distinct(true);
+			return cb.equal(join.get("id"), tagId);
+		};
+	}
+
+	private Specification<Recipe> withDifficulty(Difficulty difficulty) {
+		return (root, query, cb) -> difficulty == null
+				? cb.conjunction()
+				: cb.equal(root.get("difficulty"), difficulty);
+	}
+
+	private Specification<Recipe> withCuisine(Cuisine cuisine) {
+		return (root, query, cb) -> cuisine == null ? cb.conjunction() : cb.equal(root.get("cuisine"), cuisine);
+	}
+
+	private Specification<Recipe> withAuthorId(Long authorId) {
+		return (root, query, cb) -> authorId == null
+				? cb.conjunction()
+				: cb.equal(root.get("author").get("id"), authorId);
+	}
+}
