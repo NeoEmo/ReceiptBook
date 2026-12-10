@@ -1,0 +1,46 @@
+package hexletstd.mypet.receiptbook.api.controller;
+
+import hexletstd.mypet.receiptbook.dto.tag.TagCreateDTO;
+import hexletstd.mypet.receiptbook.dto.tag.TagDTO;
+import hexletstd.mypet.receiptbook.service.TagService;
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+@RestController
+@RequestMapping("/api/tags")
+public class TagController {
+	private final TagService tagService;
+
+	public TagController(TagService tagService) {
+		this.tagService = tagService;
+	}
+
+	@GetMapping
+	public List<TagDTO> search(
+			@RequestParam(defaultValue = "") String q,
+			@RequestParam(defaultValue = "20") int limit
+	) {
+		return tagService.search(q, limit);
+	}
+
+	@PostMapping
+	public ResponseEntity<TagDTO> create(@Valid @RequestBody TagCreateDTO dto) {
+		TagDTO created = tagService.create(dto);
+		URI location =
+				ServletUriComponentsBuilder
+			.fromCurrentRequest()
+		 .path("/{id}")
+		 .buildAndExpand(created.getId())
+		 .toUri();
+		return ResponseEntity.created(location).body(created);
+	}
+}
