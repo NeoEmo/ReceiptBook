@@ -1,4 +1,4 @@
-package hexletStd.myPet.recipebook.model.enums;
+package hexletstd.mypet.receiptbook.model.enums;
 
 import lombok.Getter;
 
@@ -28,8 +28,7 @@ public enum Unit {
 	/**
 	 * Столовые ложки.
 	 */
-	TABLESPOON("ст. л.");
-
+	TABLESPOON("ст. л."),;
 	/**
 	 * Человекочитаемое обозначение единицы измерения.
 	 */

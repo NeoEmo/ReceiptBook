@@ -1,9 +1,12 @@
-package hexletStd.myPet.recipebook.model;
+package hexletstd.mypet.receiptbook.model;
 
+import hexletstd.mypet.receiptbook.model.enums.BookVisibility;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
@@ -11,6 +14,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Getter;
@@ -41,43 +45,46 @@ public class Book extends SuperObject {
 	 * Название книги.
 	 */
 	private String title;
-
 	/**
 	 * Описание книги.
 	 */
 	private String description;
-
+	/**
+	 * Видимость книги.
+	 */
+	@Enumerated(EnumType.STRING)
+	private BookVisibility visibility = BookVisibility.PRIVATE;
 	/**
 	 * URL иконки книги. Зарезервировано для будущей функциональности и пока не используется в DTO.
 	 */
 	@Column(name = "icon_url")
 	private String iconUrl;
-
 	/**
 	 * Рецепты, входящие в книгу. При удалении книги удаляются вместе с ней.
 	 */
 	@OneToMany(mappedBy = "book", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<Recipe> recipes;
-
 	/**
 	 * Автор книги.
 	 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "author_id")
 	private User author;
-
 	/**
 	 * Дата и время создания книги.
 	 */
 	@CreatedDate
 	private LocalDateTime createdAt;
-
 	/**
 	 * Дата и время последнего обновления книги.
 	 */
 	@LastModifiedDate
 	private LocalDateTime updatedAt;
-
+	/**
+	 * Версия сущности для оптимистичной блокировки.
+	 */
+	@Version
+	private Long version;
 	/**
 	 * Теги книги; связь многие-ко-многим через таблицу {@code book_tags}.
 	 */

@@ -1,4 +1,4 @@
-package hexletStd.myPet.recipebook.model.enums;
+package hexletstd.mypet.receiptbook.model.enums;
 
 import lombok.Getter;
 
@@ -16,8 +16,7 @@ public enum BookVisibility {
 	/**
 	 * Книга доступна всем для чтения.
 	 */
-	PUBLIC("Публичная");
-
+	PUBLIC("Публичная"),;
 	/**
 	 * Человекочитаемое название видимости.
 	 */

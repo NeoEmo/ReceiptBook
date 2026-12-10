@@ -1,4 +1,4 @@
-package hexletStd.myPet.recipebook.model.enums;
+package hexletstd.mypet.receiptbook.model.enums;
 
 import lombok.Getter;
 
@@ -21,8 +21,11 @@ public enum Difficulty {
 	/**
 	 * Сложный рецепт.
 	 */
-	HARD("Сложно");
-
+	HARD("Сложно"),
+	/**
+	 * Вариант, когда сложность рецепта не указана
+	 */
+	UNKNOWN("Не указано"),;
 	/**
 	 * Человекочитаемое название сложности.
 	 */

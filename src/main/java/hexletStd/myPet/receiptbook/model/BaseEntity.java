@@ -1,4 +1,4 @@
-package hexletStd.myPet.recipebook.model;
+package hexletstd.mypet.receiptbook.model;
 
 /**
  * Базовый контракт сущностей, у которых есть уникальный идентификатор.

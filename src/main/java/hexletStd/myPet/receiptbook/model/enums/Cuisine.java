@@ -1,4 +1,4 @@
-package hexletStd.myPet.recipebook.model.enums;
+package hexletstd.mypet.receiptbook.model.enums;
 
 import lombok.Getter;
 
@@ -29,8 +29,11 @@ public enum Cuisine {
 	/**
 	 * Американская кухня.
 	 */
-	AMERICAN("Американская");
-
+	AMERICAN("Американская"),
+	/**
+	 * Вариант, когда кухня не указана
+	 */
+	UNKNOWN("Не указана"),;
 	/**
 	 * Человекочитаемое название кухни.
 	 */

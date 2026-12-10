@@ -1,4 +1,4 @@
-package hexletStd.myPet.recipebook.model;
+package hexletstd.mypet.receiptbook.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.GeneratedValue;

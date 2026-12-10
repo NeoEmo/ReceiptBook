@@ -1,7 +1,7 @@
-package hexletStd.myPet.recipebook.model;
+package hexletstd.mypet.receiptbook.model;
 
-import hexletStd.myPet.recipebook.model.enums.Cuisine;
-import hexletStd.myPet.recipebook.model.enums.Difficulty;
+import hexletstd.mypet.receiptbook.model.enums.Cuisine;
+import hexletstd.mypet.receiptbook.model.enums.Difficulty;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +15,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Getter;
@@ -49,71 +50,59 @@ public class Recipe extends SuperObject {
 	 * Название рецепта.
 	 */
 	private String title;
-
 	/**
 	 * Описание рецепта.
 	 */
 	private String description;
-
 	/**
 	 * Категория блюда.
 	 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "category_id")
 	private Category category;
-
 	/**
 	 * Сложность приготовления.
 	 */
 	@Enumerated(EnumType.STRING)
-	private Difficulty difficulty;
-
+	private Difficulty difficulty = Difficulty.UNKNOWN;
 	/**
 	 * Количество порций.
 	 */
 	private int portions;
-
 	/**
 	 * Калорийность рецепта.
 	 */
 	private int calories;
-
 	/**
 	 * Время приготовления.
 	 */
 	private int time;
-
 	/**
 	 * Автор рецепта.
 	 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "author_id")
 	private User author;
-
 	/**
 	 * URL иконки рецепта. Зарезервировано для будущей функциональности и пока не используется в DTO.
 	 */
 	@Column(name = "icon_url")
 	private String iconUrl;
-
 	/**
 	 * Дата и время создания рецепта.
 	 */
 	@CreatedDate
 	private LocalDateTime createdAt;
-
 	/**
 	 * Дата и время последнего обновления рецепта.
 	 */
 	@LastModifiedDate
 	private LocalDateTime updatedAt;
-
 	/**
 	 * Рейтинг рецепта. Зарезервировано для будущей функциональности отзывов;
 	 * в DTO прототипа не выводится.
 	 */
 	private double rating;
-
 	/**
 	 * Теги рецепта; связь многие-ко-многим через таблицу {@code recipe_tags}.
 	 */
@@ -124,34 +113,34 @@ public class Recipe extends SuperObject {
 			inverseJoinColumns = @JoinColumn(name = "tag_id")
 	)
 	private List<Tag> tags;
-
 	/**
 	 * Источники, откуда взят рецепт.
 	 */
 	private String sources;
-
 	/**
 	 * Книга, к которой относится рецепт.
 	 */
-	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "book_id")
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "book_id", nullable = false)
 	private Book book;
-
 	/**
 	 * Шаги приготовления; удаляются вместе с рецептом.
 	 */
 	@OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<Step> steps;
-
 	/**
 	 * Ингредиенты рецепта с количеством и единицами измерения; удаляются вместе с рецептом.
 	 */
 	@OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<RecipeIngredient> recipeIngredients;
-
 	/**
 	 * Кухня.
 	 */
 	@Enumerated(EnumType.STRING)
-	private Cuisine cuisine;
+	private Cuisine cuisine = Cuisine.UNKNOWN;
+	/**
+	 * Версия сущности для оптимистичной блокировки.
+	 */
+	@Version
+	private Long version;
 }

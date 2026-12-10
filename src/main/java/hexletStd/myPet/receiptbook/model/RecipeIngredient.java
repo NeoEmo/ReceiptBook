@@ -1,6 +1,6 @@
-package hexletStd.myPet.recipebook.model;
+package hexletstd.mypet.receiptbook.model;
 
-import hexletStd.myPet.recipebook.model.enums.Unit;
+import hexletstd.mypet.receiptbook.model.enums.Unit;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
@@ -35,19 +35,16 @@ public class RecipeIngredient extends SuperObject {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "recipe_id")
 	private Recipe recipe;
-
 	/**
 	 * Справочный ингредиент.
 	 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "ingredient_id")
 	private Ingredient ingredient;
-
 	/**
 	 * Количество ингредиента.
 	 */
 	private double amount;
-
 	/**
 	 * Единица измерения количества.
 	 */

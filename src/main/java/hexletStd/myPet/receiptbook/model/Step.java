@@ -1,4 +1,4 @@
-package hexletStd.myPet.recipebook.model;
+package hexletstd.mypet.receiptbook.model;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -31,12 +31,10 @@ public class Step extends SuperObject {
 	 * Порядковый номер шага.
 	 */
 	private int stepNumber;
-
 	/**
 	 * Описание действия.
 	 */
 	private String description;
-
 	/**
 	 * Рецепт, к которому относится шаг.
 	 */
