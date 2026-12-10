@@ -1,6 +1,6 @@
-package hexletStd.myPet.recipebook.repository;
+package hexletstd.mypet.receiptbook.repository;
 
-import hexletStd.myPet.recipebook.model.RecipeIngredient;
+import hexletstd.mypet.receiptbook.model.RecipeIngredient;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
