@@ -1,6 +1,6 @@
-package hexletStd.myPet.recipebook.mapper;
+package hexletstd.mypet.receiptbook.mapper;
 
-import hexletStd.myPet.recipebook.model.BaseEntity;
+import hexletstd.mypet.receiptbook.model.BaseEntity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.mapstruct.TargetType;
@@ -12,7 +12,7 @@ public class ReferenceMapper {
 	private EntityManager entityManager;
 
 	public <T extends BaseEntity> T toEntity(Long id, @TargetType Class<T> entityClass) {
-		return id == null ? null : entityManager.getReference(entityClass, id);
+		return id == null ? null : entityManager.find(entityClass, id);
 	}
 
 	public Long toId(BaseEntity entity) {
