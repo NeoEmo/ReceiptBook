@@ -1,1 +1,1 @@
-rootProject.name = "ReceiptBook"
+rootProject.name = "receiptbook"

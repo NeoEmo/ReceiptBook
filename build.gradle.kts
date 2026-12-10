@@ -1,8 +1,12 @@
+import java.security.KeyPairGenerator
+import java.util.Base64
+
 plugins {
     java
     id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.diffplug.spotless") version "8.12.0"
+    jacoco
 }
 
 group = "hexlet.code"
@@ -28,16 +32,21 @@ dependencies {
     runtimeOnly("com.h2database:h2")
     runtimeOnly("org.postgresql:postgresql")
     annotationProcessor("org.projectlombok:lombok")
+    annotationProcessor("org.projectlombok:lombok-mapstruct-binding:0.2.0")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
+    testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testCompileOnly("org.projectlombok:lombok")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testAnnotationProcessor("org.projectlombok:lombok")
+    testAnnotationProcessor("org.projectlombok:lombok-mapstruct-binding:0.2.0")
 
     implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
 
     // Source: https://mvnrepository.com/artifact/org.mapstruct/mapstruct
     implementation("org.mapstruct:mapstruct:1.6.3")
@@ -52,6 +61,13 @@ tasks.withType<Test> {
     useJUnitPlatform()
 }
 
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
 
 /**
  * Spotless Configuration
@@ -89,4 +105,42 @@ spotless {
 
         formatAnnotations()  // fixes formatting of type annotations, see below
     }
+}
+
+tasks.register("generateJwtKeys") {
+    description = "Generates RSA key pair for JWT into .secrets/"
+    doLast {
+        val secretsDir = layout.projectDirectory.dir(".secrets").asFile
+        val privateKeyFile = secretsDir.resolve("jwt_private_key")
+        val publicKeyFile = secretsDir.resolve("jwt_public_key")
+        if (privateKeyFile.exists() && publicKeyFile.exists()) {
+            return@doLast
+        }
+
+        secretsDir.mkdirs()
+        val generator = KeyPairGenerator.getInstance("RSA")
+        generator.initialize(2048)
+        val keyPair = generator.generateKeyPair()
+        val encoder = Base64.getMimeEncoder(64, byteArrayOf('\n'.code.toByte()))
+
+        privateKeyFile.writeText(
+            "-----BEGIN PRIVATE KEY-----\n" +
+                encoder.encodeToString(keyPair.private.encoded) +
+                "\n-----END PRIVATE KEY-----\n"
+        )
+        publicKeyFile.writeText(
+            "-----BEGIN PUBLIC KEY-----\n" +
+                encoder.encodeToString(keyPair.public.encoded) +
+                "\n-----END PUBLIC KEY-----\n"
+        )
+        println("Generated JWT RSA keys in ${secretsDir.absolutePath}")
+    }
+}
+
+tasks.named("bootRun") {
+    dependsOn("generateJwtKeys")
+}
+
+tasks.named("test") {
+    dependsOn("generateJwtKeys")
 }
