@@ -1,0 +1,144 @@
+package hexletstd.mypet.receiptbook.service;
+
+import hexletstd.mypet.receiptbook.dto.user.UserCreateDTO;
+import hexletstd.mypet.receiptbook.dto.user.UserDTO;
+import hexletstd.mypet.receiptbook.dto.user.UserPatchDTO;
+import hexletstd.mypet.receiptbook.exceptions.BadRequestException;
+import hexletstd.mypet.receiptbook.exceptions.ForbiddenException;
+import hexletstd.mypet.receiptbook.exceptions.ResourceAlreadyExistsException;
+import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
+import hexletstd.mypet.receiptbook.mapper.UserMapper;
+import hexletstd.mypet.receiptbook.model.User;
+import hexletstd.mypet.receiptbook.model.enums.Role;
+import hexletstd.mypet.receiptbook.repository.UserRepository;
+import java.util.Locale;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class UserService {
+	private static final int MIN_PASSWORD_LENGTH = 8;
+	private final UserRepository userRepository;
+	private final UserMapper userMapper;
+	private final PasswordEncoder passwordEncoder;
+
+	public UserService(
+			UserRepository userRepository,
+			UserMapper userMapper,
+			PasswordEncoder passwordEncoder
+	) {
+		this.userRepository = userRepository;
+		this.userMapper = userMapper;
+		this.passwordEncoder = passwordEncoder;
+	}
+
+	@Transactional
+	public UserDTO register(UserCreateDTO dto) {
+		if (dto.getFullName() == null || dto.getFullName().isBlank()) {
+			throw new BadRequestException("Full name must not be blank");
+		}
+		if (dto.getEmail() == null || dto.getEmail().isBlank()) {
+			throw new BadRequestException("Email must not be blank");
+		}
+		if (dto.getPassword() == null || dto.getPassword().length() < MIN_PASSWORD_LENGTH) {
+			throw new BadRequestException("Password must contain at least "
+					+ MIN_PASSWORD_LENGTH
+					+ " characters");
+		}
+
+		String email = normalizeEmail(dto.getEmail());
+		if (userRepository.existsByEmailIgnoreCase(email)) {
+			throw new ResourceAlreadyExistsException("User with email \"" + email + "\" already exists");
+		}
+
+		User user = userMapper.toEntity(dto);
+		user.setEmail(email);
+		user.setPasswordDigest(passwordEncoder.encode(dto.getPassword()));
+		user.setRole(Role.USER);
+
+		return userMapper.toDTO(userRepository.save(user));
+	}
+
+	public UserDTO getProfile(User currentUser) {
+		return userMapper.toDTO(requireUser(currentUser));
+	}
+
+	public UserDTO findById(Long id, User currentUser) {
+		User user = findEntity(id);
+		checkSelfOrAdmin(user, currentUser);
+		return userMapper.toDTO(user);
+	}
+
+	@Transactional
+	public UserDTO update(Long id, UserPatchDTO dto, User currentUser) {
+		User user = findEntity(id);
+		checkSelfOrAdmin(user, currentUser);
+		validatePatch(dto, user);
+
+		userMapper.update(dto, user);
+
+		if (dto.getEmail() != null && dto.getEmail().isPresent() && dto.getEmail().get() != null) {
+			user.setEmail(normalizeEmail(dto.getEmail().get()));
+		}
+		if (dto.getPassword() != null && dto.getPassword().isPresent() && dto.getPassword().get() != null) {
+			user.setPasswordDigest(passwordEncoder.encode(dto.getPassword().get()));
+		}
+
+		return userMapper.toDTO(user);
+	}
+
+	public User requireUser(User currentUser) {
+		if (currentUser == null) {
+			throw new ForbiddenException("Authentication required");
+		}
+		return currentUser;
+	}
+
+	private void validatePatch(UserPatchDTO dto, User user) {
+		if (dto.getFullName() != null && dto.getFullName().isPresent()) {
+			String fullName = dto.getFullName().get();
+			if (fullName == null || fullName.isBlank()) {
+				throw new BadRequestException("Full name must not be blank");
+			}
+		}
+		if (dto.getEmail() != null && dto.getEmail().isPresent()) {
+			String email = dto.getEmail().get();
+			if (email == null || email.isBlank()) {
+				throw new BadRequestException("Email must not be blank");
+			}
+
+			String normalized = normalizeEmail(email);
+			if (!normalized.equalsIgnoreCase(user.getEmail())
+					&& userRepository.existsByEmailIgnoreCase(normalized)) {
+				throw new ResourceAlreadyExistsException("User with email \"" + normalized + "\" already exists");
+			}
+		}
+		if (dto.getPassword() != null && dto.getPassword().isPresent()) {
+			String password = dto.getPassword().get();
+			if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
+				throw new BadRequestException(
+						"Password must contain at least " + MIN_PASSWORD_LENGTH + " characters"
+				);
+			}
+		}
+	}
+
+	private User findEntity(Long id) {
+		return userRepository
+			.findById(id)
+		 .orElseThrow(() -> new ResourceNotFoundException("User with id " + id + " not found"));
+	}
+
+	private void checkSelfOrAdmin(User target, User currentUser) {
+		User user = requireUser(currentUser);
+		if (!user.getId().equals(target.getId()) && user.getRole() != Role.ADMIN) {
+			throw new ForbiddenException("You don't have permission to access this user");
+		}
+	}
+
+	private String normalizeEmail(String email) {
+		return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+	}
+}
