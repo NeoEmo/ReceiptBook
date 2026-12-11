@@ -1,0 +1,13 @@
+.git
+.gitignore
+.gradle
+build
+.idea
+.vscode
+*.iml
+frontend/node_modules
+frontend/dist
+.secrets
+data
+all_code.txt
+HELP.md

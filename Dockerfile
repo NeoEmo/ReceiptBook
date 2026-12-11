@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1
+
+# 1. Сборка фронтенда
+FROM node:22-alpine AS frontend
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# 2. Сборка backend + встраивание собранного фронтенда в static
+FROM eclipse-temurin:25-jdk AS backend
+WORKDIR /app
+COPY gradlew settings.gradle.kts build.gradle.kts ./
+COPY gradle ./gradle
+RUN sed -i 's/\r$//' gradlew && chmod +x gradlew
+RUN ./gradlew generateJwtKeys --no-daemon
+COPY src ./src
+COPY --from=frontend /app/frontend/dist ./src/main/resources/static
+RUN ./gradlew bootJar --no-daemon \
+    && find build/libs -maxdepth 1 -name '*.jar' ! -name '*-plain.jar' -exec cp {} /app/app.jar \;
+
+# 3. Runtime
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY --from=backend /app/app.jar ./app.jar
+COPY --from=backend /app/.secrets ./.secrets
+ENV SPRING_PROFILES_ACTIVE=local
+ENV SPRING_DATASOURCE_URL=jdbc:h2:file:/app/data/receiptbook
+VOLUME ["/app/data"]
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
