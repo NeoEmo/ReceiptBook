@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import FormField from '../components/FormField'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 import { selectAuthStatus } from '../features/auth/authSlice'
-import { registerAndLogin } from '../features/auth/thunks'
+import { loginWithGoogle, registerAndLogin } from '../features/auth/thunks'
 import { getApiErrorMessage } from '../utils/errors'
 
 const EMPTY_FORM = { fullName: '', email: '', password: '', confirmPassword: '' }
@@ -23,6 +24,23 @@ export default function RegisterPage() {
   const change = (field) => (event) => {
     setValues((previous) => ({ ...previous, [field]: event.target.value }))
   }
+
+  const handleGoogleCredential = useCallback(
+    async (idToken) => {
+      setError('')
+      setIsSubmitting(true)
+
+      try {
+        await dispatch(loginWithGoogle(idToken))
+        navigate('/', { replace: true })
+      } catch (apiError) {
+        setError(getApiErrorMessage(apiError))
+      } finally {
+        setIsSubmitting(false)
+      }
+    },
+    [dispatch, navigate],
+  )
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -132,6 +150,8 @@ export default function RegisterPage() {
               {isSubmitting ? 'Создаём аккаунт…' : 'Зарегистрироваться'}
             </button>
           </form>
+
+          <GoogleSignInButton onCredential={handleGoogleCredential} disabled={isSubmitting} />
 
           <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
             Уже есть аккаунт? <Link to="/login">Войдите</Link>

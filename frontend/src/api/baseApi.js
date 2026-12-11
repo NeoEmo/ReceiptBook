@@ -15,7 +15,7 @@ const rawBaseQuery = fetchBaseQuery({
 })
 
 // На этих путях 401 — это ответ по существу (неверный пароль, нет cookie), а не истёкший access-токен
-const NO_REFRESH_PATHS = ['/auth/login', '/auth/logout', '/auth/refresh']
+const NO_REFRESH_PATHS = ['/auth/login', '/auth/logout', '/auth/refresh', '/auth/providers']
 
 function toRequest(args) {
   return typeof args === 'string' ? { url: args } : args

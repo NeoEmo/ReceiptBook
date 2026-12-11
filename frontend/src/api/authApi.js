@@ -8,6 +8,14 @@ export const authApi = baseApi.injectEndpoints({
     register: build.mutation({
       query: (user) => ({ url: '/users', method: 'POST', body: user }),
     }),
+    // Провайдеры входа (сейчас только Google) — публичный конфиг, без него кнопка не показывается
+    getAuthProviders: build.query({
+      query: () => '/auth/providers',
+    }),
+    // Обмен Google ID token на нашу пару access-токен + refresh-cookie
+    googleLogin: build.mutation({
+      query: (idToken) => ({ url: '/auth/google', method: 'POST', body: { idToken } }),
+    }),
     logout: build.mutation({
       query: () => ({ url: '/auth/logout', method: 'POST' }),
     }),
@@ -25,6 +33,8 @@ export const authApi = baseApi.injectEndpoints({
 export const {
   useLoginMutation,
   useRegisterMutation,
+  useGetAuthProvidersQuery,
+  useGoogleLoginMutation,
   useLogoutMutation,
   useGetMeQuery,
   useUpdateMeMutation,

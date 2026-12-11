@@ -64,6 +64,20 @@ export const loginWithCredentials = (credentials) => async (dispatch) => {
   }
 }
 
+export const loginWithGoogle = (idToken) => async (dispatch) => {
+  const { token } = await dispatch(authApi.endpoints.googleLogin.initiate(idToken)).unwrap()
+  dispatch(setToken(token))
+
+  try {
+    const user = await loadCurrentUser(dispatch)
+    dispatch(setSession({ token, user }))
+    return user
+  } catch (error) {
+    dispatch(endSession())
+    throw error
+  }
+}
+
 export const registerAndLogin = (values) => async (dispatch) => {
   await dispatch(
     authApi.endpoints.register.initiate({
