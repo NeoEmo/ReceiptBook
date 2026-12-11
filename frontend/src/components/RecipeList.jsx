@@ -1,0 +1,24 @@
+import { Link } from 'react-router-dom'
+import { recipeMeta } from '../utils/recipe'
+
+export default function RecipeList({ recipes = [] }) {
+  return (
+    <ul className="list">
+      {recipes.map((recipe) => (
+        <li key={recipe.id}>
+          <Link to={`/recipes/${recipe.id}`} className="list-row">
+            <span className="font-medium text-sky-700 dark:text-sky-400">{recipe.title}</span>
+            {recipe.description ? (
+              <span className="mt-1 line-clamp-2 block text-sm text-slate-600 dark:text-slate-400">
+                {recipe.description}
+              </span>
+            ) : null}
+            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+              {recipeMeta(recipe)}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}

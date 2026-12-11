@@ -6,7 +6,7 @@ import BooksTable from '../components/BooksTable'
 import EmptyState from '../components/EmptyState'
 import ErrorBanner from '../components/ErrorBanner'
 import Pagination from '../components/Pagination'
-import RecipesTable from '../components/RecipesTable'
+import RecipeList from '../components/RecipeList'
 import Spinner from '../components/Spinner'
 import TabNav from '../components/TabNav'
 import { usePageParam } from '../hooks/usePageParam'
@@ -147,8 +147,8 @@ function TagRecipesTab({ tagId }) {
           <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
             {data.total} {plural(data.total, 'рецепт', 'рецепта', 'рецептов')} с этим тегом
           </p>
-          <div className="table-wrap">
-            <RecipesTable recipes={data.items} />
+          <div className="card">
+            <RecipeList recipes={data.items} />
             <Pagination
               page={data.page}
               totalPages={data.totalPages}

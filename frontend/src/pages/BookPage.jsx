@@ -4,7 +4,7 @@ import { useGetRecipesQuery } from '../api/recipesApi'
 import EmptyState from '../components/EmptyState'
 import ErrorBanner from '../components/ErrorBanner'
 import Pagination from '../components/Pagination'
-import RecipesTable from '../components/RecipesTable'
+import RecipeList from '../components/RecipeList'
 import Spinner from '../components/Spinner'
 import TagList from '../components/TagList'
 import { usePageParam } from '../hooks/usePageParam'
@@ -91,8 +91,8 @@ export default function BookPage() {
           {recipesQuery.isLoading ? <Spinner /> : null}
 
           {!recipesQuery.isLoading && !recipesQuery.error && recipesQuery.data?.items?.length ? (
-            <div className="table-wrap">
-              <RecipesTable recipes={recipesQuery.data.items} />
+            <div className="card">
+              <RecipeList recipes={recipesQuery.data.items} />
               <Pagination
                 page={recipesQuery.data.page}
                 totalPages={recipesQuery.data.totalPages}

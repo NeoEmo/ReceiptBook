@@ -70,7 +70,7 @@ frontend/
 │  ├─ app/            # store.js, hooks.js
 │  ├─ api/            # baseApi.js, booksApi.js, recipesApi.js, authApi.js, dictionariesApi.js
 │  ├─ features/       # auth/ (authSlice, session, thunks), theme/ (themeSlice, ThemeToggle)
-│  ├─ components/     # Layout, ProtectedRoute, FormField, Pagination, ErrorBanner, TagPicker, ...
+│  ├─ components/     # Layout, ProtectedRoute, FormField, BooksTable, RecipeList, Pagination, ErrorBanner, ...
 │  ├─ pages/          # BooksPage, BookPage, RecipePage, LoginPage, RegisterPage, ProfilePage, ...
 │  ├─ utils/          # formatDate, labels, errors
 │  └─ App.jsx, main.jsx, index.css
@@ -107,15 +107,16 @@ frontend/
 ### Этап 1. Просмотр (read-only)
 
 - ✅ Список книг: таблица по мотивам `betaVision/index.html`, пагинация, сортировка по `createdAt`.
-- ✅ Книга: список рецептов (как файлы в GitHub-проекте) + сайдбар «О книге»;
-  таблица рецептов (`GET /api/recipes?bookId=`), пагинация.
+- ✅ Книга: список рецептов текстовыми строками (название, описание, мета-данные)
+  + сайдбар «О книге»; `GET /api/recipes?bookId=`, пагинация.
 - ✅ Рецепт: описание, категория, сложность, кухня, порции, калории, время, теги,
   ингредиенты, шаги, источники.
 - ✅ Кликабельные теги ведут на `/tags/:tagId?tab=recipes` (`tab=books` подразумевается
   и в URL не попадает); название тега загружается через `GET /api/tags/{id}`, `?title=`
   остался только fallback'ом для старых ссылок;
   у вкладок «Книги» / «Рецепты» своя пагинация, состояние в URL.
-- ✅ Общие компоненты `BooksTable`, `RecipesTable`, `TabNav`; пагинация через `usePageParam`.
+- ✅ Общие компоненты `BooksTable` (книги остаются таблицей), `RecipeList`, `TabNav`;
+  пагинация через `usePageParam`.
 - ✅ Тёмная тема: переключатель в шапке, сохранение выбора, системная по умолчанию.
 - ✅ Не выводить поля, которых нет в API (иконка, рейтинг).
 
