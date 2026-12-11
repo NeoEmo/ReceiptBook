@@ -391,6 +391,141 @@ class ApiIntegrationTest {
 	}
 
 	/**
+	 * Проверяет получение тега по идентификатору и 404 для неизвестного тега.
+	 */
+	@Test
+	void tagByIdIsAvailable() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "По id");
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/tags/{id}", tagId))
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.id").value(tagId))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.title").value("По id"));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/tags/{id}", 999999))
+		 .andExpect(MockMvcResultMatchers.status().isNotFound());
+	}
+
+	/**
+	 * Проверяет, что невалидные path/query-параметры и sort дают 400, а не 500.
+	 */
+	@Test
+	void invalidRequestParametersReturn400() throws Exception {
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/books/abc"))
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/books").param("page", "abc"))
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/books").param("sort", "unknown,asc"))
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/books").param("sort", "title,sideways"))
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/tags").param("limit", "abc"))
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/recipes").param("size", "abc"))
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+	}
+
+	/**
+	 * Проверяет, что смена email/пароля требует текущий пароль,
+	 * а старый JWT продолжает работать после смены email (subject = user.id).
+	 */
+	@Test
+	void currentPasswordIsRequiredForCredentialChanges() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		String newEmail = uniqueEmail();
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/users/me")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"email\":\"" + newEmail + "\"}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/users/me")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"email\":\"" + newEmail + "\",\"currentPassword\":\"wrong-password\"}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isForbidden());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/users/me")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"email\":\"" + newEmail + "\",\"currentPassword\":\"" + PASSWORD + "\"}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.email").value(newEmail));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/users/me").header("Authorization", "Bearer " + token))
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.email").value(newEmail));
+	}
+
+	/**
+	 * Проверяет, что несуществующие tagIds дают 404 и для книги, и для рецепта.
+	 */
+	@Test
+	void invalidTagIdsAreRejected() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Валидный");
+		long bookId = createBook(token, "Книга", "PUBLIC", tagId);
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/books")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"title\":\"Книга с плохим тегом\",\"tagIds\":[999999]}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isNotFound());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"title": "Рецепт с плохим тегом",
+					"time": 30,
+					"bookId": %d,
+					"tagIds": [999999]
+					}
+					"""
+		  	.formatted(bookId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isNotFound());
+	}
+
+	/**
 	 * Регистрирует пользователя и проверяет базовый ответ регистрации.
 	 *
 	 * @param email email нового пользователя
