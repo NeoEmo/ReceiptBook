@@ -1,15 +1,19 @@
 package hexletstd.mypet.receiptbook.api;
 
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.transaction.annotation.Transactional;
@@ -384,6 +388,157 @@ class ApiIntegrationTest {
 	}
 
 	/**
+	 * Проверяет ротацию refresh-токена, атрибуты cookie и обнаружение повторного использования.
+	 */
+	@Test
+	void refreshTokensRotateAndDetectReuse() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+
+		MvcResult login = mockMvc
+			.perform(loginRequest(email))
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.expiresIn").value(900))
+		 .andReturn();
+
+		Cookie firstRefresh = login.getResponse().getCookie("refresh_token");
+		Assertions.assertNotNull(firstRefresh);
+		String setCookie = login.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+		Assertions.assertNotNull(setCookie);
+		Assertions.assertTrue(setCookie.contains("HttpOnly"));
+		Assertions.assertTrue(setCookie.contains("SameSite=Strict"));
+		Assertions.assertTrue(setCookie.contains("Path=/api/auth"));
+
+		MvcResult refreshed = mockMvc
+			.perform(MockMvcRequestBuilders.post("/api/auth/refresh").cookie(firstRefresh))
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.token").isNotEmpty())
+		 .andReturn();
+
+		Cookie secondRefresh = refreshed.getResponse().getCookie("refresh_token");
+		Assertions.assertNotNull(secondRefresh);
+		Assertions.assertNotEquals(firstRefresh.getValue(), secondRefresh.getValue());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.post("/api/auth/refresh").cookie(firstRefresh))
+		 .andExpect(MockMvcResultMatchers.status().isUnauthorized());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.post("/api/auth/refresh").cookie(secondRefresh))
+		 .andExpect(MockMvcResultMatchers.status().isUnauthorized());
+	}
+
+	/**
+	 * Проверяет, что logout отзывает refresh-токен и очищает cookie.
+	 */
+	@Test
+	void logoutRevokesRefreshToken() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		AuthSession session = loginWithRefresh(email);
+
+		MvcResult logout = mockMvc
+			.perform(MockMvcRequestBuilders.post("/api/auth/logout").cookie(session.refreshCookie()))
+		 .andExpect(MockMvcResultMatchers.status().isNoContent())
+		 .andReturn();
+		String setCookie = logout.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+		Assertions.assertNotNull(setCookie);
+		Assertions.assertTrue(setCookie.contains("Max-Age=0"));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.post("/api/auth/refresh").cookie(session.refreshCookie()))
+		 .andExpect(MockMvcResultMatchers.status().isUnauthorized());
+	}
+
+	/**
+	 * Проверяет, что смена пароля отзывает все refresh-токены пользователя.
+	 */
+	@Test
+	void passwordChangeRevokesRefreshTokens() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		AuthSession session = loginWithRefresh(email);
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/users/me")
+		  .header("Authorization", "Bearer " + session.token())
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"password": "newpassword123",
+					"currentPassword": "%s"
+					}
+					"""
+		  	.formatted(PASSWORD)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.post("/api/auth/refresh").cookie(session.refreshCookie()))
+		 .andExpect(MockMvcResultMatchers.status().isUnauthorized());
+	}
+
+	/**
+	 * Проверяет, что поиск экранирует служебные символы LIKE.
+	 */
+	@Test
+	void searchEscapesLikeWildcards() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		createTag(token, "Скидка 100%");
+		createTag(token, "Обычный");
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/tags").param("q", "100%"))
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.length()").value(1))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$[0].title").value("Скидка 100%"));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/api/tags").param("q", "%"))
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.length()").value(1))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$[0].title").value("Скидка 100%"));
+	}
+
+	/**
+	 * Проверяет, что повторяющийся ингредиент в рецепте отклоняется с кодом 400.
+	 */
+	@Test
+	void duplicateRecipeIngredientReturns400() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Дубликат");
+		long ingredientId = createIngredient(token, "Мука");
+		long bookId = createBook(token, "Книга", "PUBLIC", tagId);
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"title": "Дублированный рецепт",
+					"time": 30,
+					"bookId": %d,
+					"ingredients": [
+						{"ingredientId": %d, "amount": 1.0, "unit": "GRAM"},
+						{"ingredientId": %d, "amount": 2.0, "unit": "GRAM"}
+					]
+					}
+					"""
+		  	.formatted(bookId, ingredientId, ingredientId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+	}
+
+	/**
 	 * Проверяет, что OpenAPI-документ доступен без авторизации.
 	 */
 	@Test
@@ -563,23 +718,44 @@ class ApiIntegrationTest {
 	 * @return access-токен
 	 */
 	private String login(String email) throws Exception {
+		return loginWithRefresh(email).token();
+	}
+
+	/**
+	 * Выполняет логин и возвращает access-токен вместе с refresh-cookie.
+	 *
+	 * @param email email пользователя
+	 * @return сессия пользователя
+	 */
+	private AuthSession loginWithRefresh(String email) throws Exception {
 		MvcResult result = mockMvc
-			.perform(MockMvcRequestBuilders
-		 	.post("/api/auth/login")
-		  .contentType(MediaType.APPLICATION_JSON)
-		  .content("""
+			.perform(loginRequest(email))
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.token").isNotEmpty())
+		 .andReturn();
+		Cookie refreshCookie = result.getResponse().getCookie("refresh_token");
+		Assertions.assertNotNull(refreshCookie);
+		return new AuthSession(read(result).get("token").asText(), refreshCookie);
+	}
+
+	/**
+	 * Создаёт запрос на логин.
+	 *
+	 * @param email email пользователя
+	 * @return построитель запроса
+	 */
+	private MockHttpServletRequestBuilder loginRequest(String email) {
+		return MockMvcRequestBuilders
+			.post("/api/auth/login")
+		 .contentType(MediaType.APPLICATION_JSON)
+		 .content("""
 					{
 					"email": "%s",
 					"password": "%s"
 					}
 					"""
-		  	.formatted(email, PASSWORD)
-		  )
-		 )
-		 .andExpect(MockMvcResultMatchers.status().isOk())
-		 .andExpect(MockMvcResultMatchers.jsonPath("$.token").isNotEmpty())
-		 .andReturn();
-		return read(result).get("token").asText();
+		 	.formatted(email, PASSWORD)
+		 );
 	}
 
 	/**
@@ -729,4 +905,12 @@ class ApiIntegrationTest {
 	private JsonNode read(MvcResult result) throws Exception {
 		return objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
 	}
+
+	/**
+	 * Пара access-токена и refresh-cookie, полученная при логине.
+	 *
+	 * @param token access-токен
+	 * @param refreshCookie refresh-cookie
+	 */
+	private record AuthSession(String token, Cookie refreshCookie) {}
 }
