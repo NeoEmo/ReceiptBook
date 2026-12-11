@@ -76,6 +76,7 @@ public class BookService {
 
 		Book book = bookMapper.toEntity(dto);
 		book.setAuthor(author);
+		validateTags(book, dto.getTagIds());
 
 		Book saved = bookRepository.save(book);
 		return bookMapper.toDTO(saved, 0);
@@ -88,6 +89,9 @@ public class BookService {
 		validatePatch(dto);
 
 		bookMapper.update(dto, book);
+		if (dto.getTagIds() != null && dto.getTagIds().isPresent()) {
+			validateTags(book, dto.getTagIds().get());
+		}
 		return toDto(book);
 	}
 
@@ -119,6 +123,15 @@ public class BookService {
 				&& dto.getVisibility().isPresent()
 				&& dto.getVisibility().get() == null) {
 			throw new BadRequestException("Visibility is required");
+		}
+	}
+
+	private void validateTags(Book book, Set<Long> tagIds) {
+		if (tagIds == null || tagIds.isEmpty()) {
+			return;
+		}
+		if (book.getTags() == null || book.getTags().size() != tagIds.size()) {
+			throw new ResourceNotFoundException("One or more tags not found");
 		}
 	}
 
