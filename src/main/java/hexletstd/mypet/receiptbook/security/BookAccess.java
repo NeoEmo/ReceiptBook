@@ -2,6 +2,7 @@ package hexletstd.mypet.receiptbook.security;
 
 import hexletstd.mypet.receiptbook.exceptions.ForbiddenException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
+import hexletstd.mypet.receiptbook.exceptions.UnauthorizedException;
 import hexletstd.mypet.receiptbook.model.Book;
 import hexletstd.mypet.receiptbook.model.User;
 import hexletstd.mypet.receiptbook.model.enums.BookVisibility;
@@ -55,7 +56,7 @@ public class BookAccess {
 
 	public User requireUser(User user) {
 		if (user == null) {
-			throw new ForbiddenException("Authentication required");
+			throw new UnauthorizedException("Authentication required");
 		}
 		return user;
 	}

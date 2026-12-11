@@ -28,7 +28,8 @@ public class JWTUtils {
 		 .issuer("receiptbook")
 		 .issuedAt(now)
 		 .expiresAt(now.plusSeconds(EXPIRATION_SECONDS))
-		 .subject(user.getEmail())
+		 .subject(String.valueOf(user.getId()))
+		 .claim("email", user.getEmail())
 		 .claim("roles", List.of(role.name()))
 		 .build();
 

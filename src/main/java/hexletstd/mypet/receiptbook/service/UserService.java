@@ -7,11 +7,13 @@ import hexletstd.mypet.receiptbook.exceptions.BadRequestException;
 import hexletstd.mypet.receiptbook.exceptions.ForbiddenException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceAlreadyExistsException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
+import hexletstd.mypet.receiptbook.exceptions.UnauthorizedException;
 import hexletstd.mypet.receiptbook.mapper.UserMapper;
 import hexletstd.mypet.receiptbook.model.User;
 import hexletstd.mypet.receiptbook.model.enums.Role;
 import hexletstd.mypet.receiptbook.repository.UserRepository;
 import java.util.Locale;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,6 +77,7 @@ public class UserService {
 	public UserDTO update(Long id, UserPatchDTO dto, User currentUser) {
 		User user = findEntity(id);
 		checkSelfOrAdmin(user, currentUser);
+		validateCurrentPassword(dto, user);
 		validatePatch(dto, user);
 
 		userMapper.update(dto, user);
@@ -91,9 +94,28 @@ public class UserService {
 
 	public User requireUser(User currentUser) {
 		if (currentUser == null) {
-			throw new ForbiddenException("Authentication required");
+			throw new UnauthorizedException("Authentication required");
 		}
 		return currentUser;
+	}
+
+	private void validateCurrentPassword(UserPatchDTO dto, User user) {
+		boolean changesCredentials = isPresent(dto.getEmail()) || isPresent(dto.getPassword());
+		if (!changesCredentials) {
+			return;
+		}
+
+		String currentPassword = isPresent(dto.getCurrentPassword()) ? dto.getCurrentPassword().get() : null;
+		if (currentPassword == null || currentPassword.isBlank()) {
+			throw new BadRequestException("Current password is required to change email or password");
+		}
+		if (!passwordEncoder.matches(currentPassword, user.getPasswordDigest())) {
+			throw new ForbiddenException("Current password is incorrect");
+		}
+	}
+
+	private boolean isPresent(JsonNullable<?> value) {
+		return value != null && value.isPresent();
 	}
 
 	private void validatePatch(UserPatchDTO dto, User user) {
