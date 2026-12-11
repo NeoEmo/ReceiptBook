@@ -1,0 +1,153 @@
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useGetBooksQuery } from '../api/booksApi'
+import { useGetRecipesQuery } from '../api/recipesApi'
+import BooksTable from '../components/BooksTable'
+import EmptyState from '../components/EmptyState'
+import ErrorBanner from '../components/ErrorBanner'
+import Pagination from '../components/Pagination'
+import RecipesTable from '../components/RecipesTable'
+import Spinner from '../components/Spinner'
+import TabNav from '../components/TabNav'
+import { usePageParam } from '../hooks/usePageParam'
+import { plural } from '../utils/format'
+
+const PAGE_SIZE = 10
+const TABS = [
+  { key: 'books', label: 'Книги' },
+  { key: 'recipes', label: 'Рецепты' },
+]
+
+export default function TagPage() {
+  const { tagId } = useParams()
+  const [searchParams] = useSearchParams()
+  const title = searchParams.get('title')
+  const activeTab = searchParams.get('tab') === 'recipes' ? 'recipes' : 'books'
+
+  const tabTo = (key) => {
+    const next = new URLSearchParams(searchParams)
+
+    if (key !== activeTab) {
+      next.delete('page')
+    }
+
+    if (key === 'books') {
+      next.delete('tab')
+    } else {
+      next.set('tab', key)
+    }
+
+    const query = next.toString()
+
+    return `/tags/${tagId}${query ? `?${query}` : ''}`
+  }
+
+  return (
+    <div>
+      <div className="mb-4">
+        <p className="text-sm text-slate-500 ">Тег</p>
+        <h1 className="mt-1 text-2xl font-semibold text-slate-900 ">
+          {title ? `#${title}` : `Тег #${tagId}`}
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 ">Книги и рецепты, отмеченные этим тегом.</p>
+      </div>
+
+      <div className="mb-4">
+        <TabNav
+          label="Что показать"
+          activeKey={activeTab}
+          items={TABS.map((tab) => ({ ...tab, to: tabTo(tab.key) }))}
+        />
+      </div>
+
+      {activeTab === 'books' ? <TagBooksTab tagId={tagId} /> : <TagRecipesTab tagId={tagId} />}
+    </div>
+  )
+}
+
+function TagBooksTab({ tagId }) {
+  const [page, setPage] = usePageParam()
+  const { data, isLoading, isFetching, error, refetch } = useGetBooksQuery({
+    tagId,
+    page,
+    size: PAGE_SIZE,
+    sort: 'createdAt,desc',
+  })
+
+  return (
+    <div>
+      <ErrorBanner error={error} onRetry={refetch} />
+
+      {isLoading ? <Spinner /> : null}
+
+      {!isLoading && !error && data?.items?.length ? (
+        <>
+          <p className="mb-3 text-sm text-slate-500 ">
+            {data.total} {plural(data.total, 'книга', 'книги', 'книг')} с этим тегом
+          </p>
+          <div className="table-wrap">
+            <BooksTable books={data.items} />
+            <Pagination
+              page={data.page}
+              totalPages={data.totalPages}
+              onChange={setPage}
+              disabled={isFetching}
+            />
+          </div>
+        </>
+      ) : null}
+
+      {!isLoading && !error && !data?.items?.length ? (
+        <div className="card">
+          <EmptyState
+            title="Книг с этим тегом нет"
+            description="Попробуйте вкладку «Рецепты» — возможно, тег отмечен только там."
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function TagRecipesTab({ tagId }) {
+  const [page, setPage] = usePageParam()
+  const { data, isLoading, isFetching, error, refetch } = useGetRecipesQuery({
+    tagId,
+    page,
+    size: PAGE_SIZE,
+    sort: 'createdAt,desc',
+  })
+
+  return (
+    <div>
+      <ErrorBanner error={error} onRetry={refetch} />
+
+      {isLoading ? <Spinner /> : null}
+
+      {!isLoading && !error && data?.items?.length ? (
+        <>
+          <p className="mb-3 text-sm text-slate-500 ">
+            {data.total} {plural(data.total, 'рецепт', 'рецепта', 'рецептов')} с этим тегом
+          </p>
+          <div className="table-wrap">
+            <RecipesTable recipes={data.items} />
+            <Pagination
+              page={data.page}
+              totalPages={data.totalPages}
+              onChange={setPage}
+              disabled={isFetching}
+            />
+          </div>
+        </>
+      ) : null}
+
+      {!isLoading && !error && !data?.items?.length ? (
+        <div className="card">
+          <EmptyState
+            title="Рецептов с этим тегом нет"
+            description="Попробуйте вкладку «Книги» — возможно, тег отмечен только там."
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}

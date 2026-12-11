@@ -1,0 +1,142 @@
+import { Link, useParams } from 'react-router-dom'
+import { useGetRecipeQuery } from '../api/recipesApi'
+import ErrorBanner from '../components/ErrorBanner'
+import Spinner from '../components/Spinner'
+import TagList from '../components/TagList'
+import { formatAmount, formatDateTime, formatMinutes } from '../utils/format'
+import { cuisineLabels, difficultyLabels, labelOf, unitLabels } from '../utils/labels'
+
+function MetaItem({ label, value }) {
+  return (
+    <div className="rounded-md bg-slate-50  px-3 py-2">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500 ">{label}</dt>
+      <dd className="mt-1 text-sm text-slate-800 ">{value}</dd>
+    </div>
+  )
+}
+
+export default function RecipePage() {
+  const { id } = useParams()
+  const { data: recipe, isLoading, error, refetch } = useGetRecipeQuery(id)
+
+  if (isLoading) {
+    return <Spinner />
+  }
+
+  if (error) {
+    return (
+      <div>
+        <ErrorBanner error={error} onRetry={refetch} />
+        <Link to="/" className="btn btn-secondary">
+          Все книги
+        </Link>
+      </div>
+    )
+  }
+
+  if (!recipe) {
+    return null
+  }
+
+  return (
+    <div>
+      <nav
+        aria-label="Хлебные крошки"
+        className="mb-3 flex flex-wrap items-center gap-1 text-sm text-slate-500 "
+      >
+        <Link to="/">Книги</Link>
+        <span aria-hidden="true">/</span>
+        <Link to={`/books/${recipe.bookId}`}>{recipe.bookTitle || `Книга #${recipe.bookId}`}</Link>
+        <span aria-hidden="true">/</span>
+        <span className="text-slate-700 ">{recipe.title}</span>
+      </nav>
+
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900 ">{recipe.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500 ">
+            <span>Теги:</span>
+            <TagList tags={recipe.tags} tab="recipes" />
+          </div>
+        </div>
+        <Link to={`/books/${recipe.bookId}`} className="btn btn-secondary self-start">
+          К книге
+        </Link>
+      </div>
+
+      <div className="card mb-6">
+        <div className="card-body">
+          <p className="whitespace-pre-line text-slate-700 ">
+            {recipe.description || 'Описание не указано.'}
+          </p>
+
+          <dl className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <MetaItem label="Категория" value={recipe.category?.name || 'Не указано'} />
+            <MetaItem label="Сложность" value={labelOf(difficultyLabels, recipe.difficulty)} />
+            <MetaItem label="Кухня" value={labelOf(cuisineLabels, recipe.cuisine)} />
+            <MetaItem label="Время" value={formatMinutes(recipe.time)} />
+            <MetaItem label="Порции" value={recipe.portions ?? '—'} />
+            <MetaItem label="Калории" value={recipe.calories ?? '—'} />
+            <MetaItem label="Автор" value={recipe.authorName || '—'} />
+            <MetaItem label="Создан" value={formatDateTime(recipe.createdAt)} />
+          </dl>
+        </div>
+      </div>
+
+      <section className="mb-6">
+        <h2 className="mb-3 text-xl font-semibold text-slate-900 ">Ингредиенты</h2>
+        {recipe.ingredients?.length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Ингредиент</th>
+                  <th>Количество</th>
+                  <th>Единица</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recipe.ingredients.map((ingredient) => (
+                  <tr key={ingredient.id ?? `${ingredient.ingredientId}-${ingredient.amount}`}>
+                    <td>{ingredient.ingredientName || '—'}</td>
+                    <td>{formatAmount(ingredient.amount)}</td>
+                    <td>{ingredient.unitLabel || labelOf(unitLabels, ingredient.unit)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500 ">Ингредиенты не указаны.</p>
+        )}
+      </section>
+
+      <section className="mb-6">
+        <h2 className="mb-3 text-xl font-semibold text-slate-900 ">Приготовление</h2>
+        {recipe.steps?.length ? (
+          <ol className="space-y-3">
+            {recipe.steps.map((step) => (
+              <li key={step.id} className="card">
+                <div className="card-body flex gap-4">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-800  ">
+                    {step.stepNumber}
+                  </span>
+                  <p className="whitespace-pre-line text-slate-700 ">{step.description}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-sm text-slate-500 ">Шаги не указаны.</p>
+        )}
+      </section>
+
+      {recipe.sources ? (
+        <section>
+          <h2 className="mb-3 text-xl font-semibold text-slate-900 ">Источники</h2>
+          <p className="whitespace-pre-line text-slate-700 ">{recipe.sources}</p>
+        </section>
+      ) : null}
+    </div>
+  )
+}
