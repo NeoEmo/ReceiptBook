@@ -44,11 +44,11 @@ export default function TagPage() {
   return (
     <div>
       <div className="mb-4">
-        <p className="text-sm text-slate-500 ">Тег</p>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900 ">
+        <p className="text-sm text-slate-500 dark:text-slate-400">Тег</p>
+        <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
           {title ? `#${title}` : `Тег #${tagId}`}
         </h1>
-        <p className="mt-1 text-sm text-slate-500 ">Книги и рецепты, отмеченные этим тегом.</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Книги и рецепты, отмеченные этим тегом.</p>
       </div>
 
       <div className="mb-4">
@@ -81,7 +81,7 @@ function TagBooksTab({ tagId }) {
 
       {!isLoading && !error && data?.items?.length ? (
         <>
-          <p className="mb-3 text-sm text-slate-500 ">
+          <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
             {data.total} {plural(data.total, 'книга', 'книги', 'книг')} с этим тегом
           </p>
           <div className="table-wrap">
@@ -125,7 +125,7 @@ function TagRecipesTab({ tagId }) {
 
       {!isLoading && !error && data?.items?.length ? (
         <>
-          <p className="mb-3 text-sm text-slate-500 ">
+          <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
             {data.total} {plural(data.total, 'рецепт', 'рецепта', 'рецептов')} с этим тегом
           </p>
           <div className="table-wrap">

@@ -4,7 +4,7 @@ export default function Pagination({ page, totalPages, onChange, disabled = fals
   }
 
   return (
-    <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600   sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
       <span>
         Страница {page} из {totalPages}
       </span>

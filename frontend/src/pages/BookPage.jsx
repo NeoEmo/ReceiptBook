@@ -16,8 +16,8 @@ const PAGE_SIZE = 10
 function MetaRow({ label, value }) {
   return (
     <div className="flex items-start justify-between gap-3">
-      <dt className="text-slate-500 ">{label}</dt>
-      <dd className="text-right font-medium text-slate-800 ">{value}</dd>
+      <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd className="text-right font-medium text-slate-800 dark:text-slate-200">{value}</dd>
     </div>
   )
 }
@@ -62,19 +62,19 @@ export default function BookPage() {
     <div>
       <nav
         aria-label="Хлебные крошки"
-        className="mb-3 flex flex-wrap items-center gap-1 text-sm text-slate-500 "
+        className="mb-3 flex flex-wrap items-center gap-1 text-sm text-slate-500 dark:text-slate-400"
       >
         <Link to="/">Книги</Link>
         <span aria-hidden="true">/</span>
-        <span className="text-slate-700 ">{book.title}</span>
+        <span className="text-slate-700 dark:text-slate-300">{book.title}</span>
       </nav>
 
-      <header className="mb-6 border-b border-slate-200  pb-4">
+      <header className="mb-6 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold text-slate-900 ">{book.title}</h1>
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{book.title}</h1>
           <span className="badge">{labelOf(visibilityLabels, book.visibility)}</span>
         </div>
-        <p className="mt-1 text-sm text-slate-500 ">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Автор: {book.authorName || '—'} · {book.recipeCount}{' '}
           {plural(book.recipeCount, 'рецепт', 'рецепта', 'рецептов')}
         </p>
@@ -83,7 +83,7 @@ export default function BookPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <section>
           <div className="mb-3 flex items-end justify-between">
-            <h2 className="text-xl font-semibold text-slate-900 ">Рецепты</h2>
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Рецепты</h2>
           </div>
 
           <ErrorBanner error={recipesQuery.error} onRetry={recipesQuery.refetch} />
@@ -116,14 +116,14 @@ export default function BookPage() {
           <div className="card lg:sticky lg:top-6">
             <div className="card-body space-y-5 text-sm">
               <div>
-                <h2 className="text-base font-semibold text-slate-900 ">О книге</h2>
-                <p className="mt-2 whitespace-pre-line text-slate-600 ">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">О книге</h2>
+                <p className="mt-2 whitespace-pre-line text-slate-600 dark:text-slate-300">
                   {book.description || 'Описание не указано.'}
                 </p>
               </div>
 
               <div>
-                <h3 className="text-xs font-medium uppercase tracking-wide text-slate-500 ">Теги</h3>
+                <h3 className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Теги</h3>
                 <div className="mt-2">
                   <TagList tags={book.tags} tab="books" />
                 </div>

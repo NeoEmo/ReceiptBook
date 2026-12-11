@@ -3,7 +3,7 @@ import { tagPath } from '../utils/links'
 
 export default function TagList({ tags = [], tab, empty = '—' }) {
   if (!tags.length) {
-    return <span className="text-slate-400 ">{empty}</span>
+    return <span className="text-slate-400 dark:text-slate-500">{empty}</span>
   }
 
   return (

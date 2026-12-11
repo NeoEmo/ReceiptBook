@@ -25,7 +25,7 @@ export default function BooksTable({ books = [] }) {
                 {book.title}
               </Link>
             </td>
-            <td className="max-w-xs text-slate-600 ">
+            <td className="max-w-xs text-slate-600 dark:text-slate-400">
               <span className="line-clamp-2">{book.description || '—'}</span>
             </td>
             <td>{book.recipeCount}</td>
@@ -36,7 +36,7 @@ export default function BooksTable({ books = [] }) {
             <td>
               <TagList tags={book.tags} tab="books" />
             </td>
-            <td className="whitespace-nowrap text-slate-600 ">{formatDateTime(book.createdAt)}</td>
+            <td className="whitespace-nowrap text-slate-600 dark:text-slate-400">{formatDateTime(book.createdAt)}</td>
           </tr>
         ))}
       </tbody>

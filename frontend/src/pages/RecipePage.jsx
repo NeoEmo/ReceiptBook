@@ -8,9 +8,9 @@ import { cuisineLabels, difficultyLabels, labelOf, unitLabels } from '../utils/l
 
 function MetaItem({ label, value }) {
   return (
-    <div className="rounded-md bg-slate-50  px-3 py-2">
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500 ">{label}</dt>
-      <dd className="mt-1 text-sm text-slate-800 ">{value}</dd>
+    <div className="rounded-md bg-slate-50 dark:bg-slate-800/60 px-3 py-2">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{value}</dd>
     </div>
   )
 }
@@ -42,19 +42,19 @@ export default function RecipePage() {
     <div>
       <nav
         aria-label="Хлебные крошки"
-        className="mb-3 flex flex-wrap items-center gap-1 text-sm text-slate-500 "
+        className="mb-3 flex flex-wrap items-center gap-1 text-sm text-slate-500 dark:text-slate-400"
       >
         <Link to="/">Книги</Link>
         <span aria-hidden="true">/</span>
         <Link to={`/books/${recipe.bookId}`}>{recipe.bookTitle || `Книга #${recipe.bookId}`}</Link>
         <span aria-hidden="true">/</span>
-        <span className="text-slate-700 ">{recipe.title}</span>
+        <span className="text-slate-700 dark:text-slate-200">{recipe.title}</span>
       </nav>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 ">{recipe.title}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500 ">
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{recipe.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
             <span>Теги:</span>
             <TagList tags={recipe.tags} tab="recipes" />
           </div>
@@ -66,7 +66,7 @@ export default function RecipePage() {
 
       <div className="card mb-6">
         <div className="card-body">
-          <p className="whitespace-pre-line text-slate-700 ">
+          <p className="whitespace-pre-line text-slate-700 dark:text-slate-200">
             {recipe.description || 'Описание не указано.'}
           </p>
 
@@ -84,7 +84,7 @@ export default function RecipePage() {
       </div>
 
       <section className="mb-6">
-        <h2 className="mb-3 text-xl font-semibold text-slate-900 ">Ингредиенты</h2>
+        <h2 className="mb-3 text-xl font-semibold text-slate-900 dark:text-slate-100">Ингредиенты</h2>
         {recipe.ingredients?.length ? (
           <div className="table-wrap">
             <table className="table">
@@ -107,34 +107,34 @@ export default function RecipePage() {
             </table>
           </div>
         ) : (
-          <p className="text-sm text-slate-500 ">Ингредиенты не указаны.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Ингредиенты не указаны.</p>
         )}
       </section>
 
       <section className="mb-6">
-        <h2 className="mb-3 text-xl font-semibold text-slate-900 ">Приготовление</h2>
+        <h2 className="mb-3 text-xl font-semibold text-slate-900 dark:text-slate-100">Приготовление</h2>
         {recipe.steps?.length ? (
           <ol className="space-y-3">
             {recipe.steps.map((step) => (
               <li key={step.id} className="card">
                 <div className="card-body flex gap-4">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-800  ">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">
                     {step.stepNumber}
                   </span>
-                  <p className="whitespace-pre-line text-slate-700 ">{step.description}</p>
+                  <p className="whitespace-pre-line text-slate-700 dark:text-slate-200">{step.description}</p>
                 </div>
               </li>
             ))}
           </ol>
         ) : (
-          <p className="text-sm text-slate-500 ">Шаги не указаны.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Шаги не указаны.</p>
         )}
       </section>
 
       {recipe.sources ? (
         <section>
-          <h2 className="mb-3 text-xl font-semibold text-slate-900 ">Источники</h2>
-          <p className="whitespace-pre-line text-slate-700 ">{recipe.sources}</p>
+          <h2 className="mb-3 text-xl font-semibold text-slate-900 dark:text-slate-100">Источники</h2>
+          <p className="whitespace-pre-line text-slate-700 dark:text-slate-200">{recipe.sources}</p>
         </section>
       ) : null}
     </div>
