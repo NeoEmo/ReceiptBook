@@ -57,9 +57,24 @@ public class SecurityConfig {
 				  "/webjars/**"
 		  )
 		  .permitAll()
+		  .requestMatchers(
+				  HttpMethod.GET,
+				  "/",
+				  "/index.html",
+				  "/assets/**",
+				  "/favicon.ico",
+				  "/vite.svg",
+				  "/books/**",
+				  "/recipes/**",
+				  "/tags/**",
+				  "/login",
+				  "/register",
+				  "/profile"
+		  )
+		  .permitAll()
 		  .requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login")
 		  .permitAll()
-		  .requestMatchers(HttpMethod.GET, "/api/categories", "/api/tags", "/api/ingredients")
+		  .requestMatchers(HttpMethod.GET, "/api/categories", "/api/tags", "/api/tags/**", "/api/ingredients")
 		  .permitAll()
 		  .requestMatchers(HttpMethod.GET, "/api/books", "/api/books/**", "/api/recipes", "/api/recipes/**")
 		  .permitAll()

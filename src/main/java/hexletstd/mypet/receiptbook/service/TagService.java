@@ -4,6 +4,7 @@ import hexletstd.mypet.receiptbook.dto.tag.TagCreateDTO;
 import hexletstd.mypet.receiptbook.dto.tag.TagDTO;
 import hexletstd.mypet.receiptbook.exceptions.BadRequestException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceAlreadyExistsException;
+import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
 import hexletstd.mypet.receiptbook.mapper.TagMapper;
 import hexletstd.mypet.receiptbook.model.Tag;
 import hexletstd.mypet.receiptbook.repository.TagRepository;
@@ -32,6 +33,20 @@ public class TagService {
 			return tagMapper.toDTOList(tagRepository.findAll(pageable).getContent());
 		}
 		return tagMapper.toDTOList(tagRepository.findByTitleContainingIgnoreCase(q.trim(), pageable));
+	}
+
+	/**
+	 * Возвращает тег по идентификатору.
+	 *
+	 * @param id идентификатор тега
+	 * @return DTO тега
+	 * @throws hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException если тег не найден
+	 */
+	public TagDTO findById(Long id) {
+		return tagMapper.toDTO(tagRepository
+			.findById(id)
+		 .orElseThrow(() -> new ResourceNotFoundException("Tag with id " + id + " not found"))
+		);
 	}
 
 	@Transactional

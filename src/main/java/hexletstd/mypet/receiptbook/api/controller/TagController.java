@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,6 +31,17 @@ public class TagController {
 			@RequestParam(defaultValue = "20") int limit
 	) {
 		return tagService.search(q, limit);
+	}
+
+	/**
+	 * Возвращает тег по идентификатору.
+	 *
+	 * @param id идентификатор тега
+	 * @return DTO тега
+	 */
+	@GetMapping("/{id}")
+	public TagDTO findById(@PathVariable Long id) {
+		return tagService.findById(id);
 	}
 
 	@PostMapping
