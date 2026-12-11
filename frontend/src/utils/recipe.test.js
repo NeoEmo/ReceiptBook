@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recipeMeta } from './recipe'
+import { ingredientAmount, recipeMeta } from './recipe'
 
 describe('recipeMeta', () => {
   it('собирает категорию, сложность, время и дату обновления', () => {
@@ -25,5 +25,27 @@ describe('recipeMeta', () => {
 
   it('возвращает пустую строку без рецепта', () => {
     expect(recipeMeta(null)).toBe('')
+  })
+})
+
+describe('ingredientAmount', () => {
+  it('показывает количество и единицу по enum', () => {
+    expect(ingredientAmount({ amount: 3, unit: 'PIECE' })).toBe('3 шт')
+  })
+
+  it('использует подпись единицы, если бэкенд её прислал', () => {
+    expect(ingredientAmount({ amount: 230, unit: 'GRAM', unitLabel: 'г' })).toBe('230 г')
+  })
+
+  it('округляет дробное количество по-русски', () => {
+    expect(ingredientAmount({ amount: 0.5, unit: 'TEASPOON' })).toBe('0,5 ч. л.')
+  })
+
+  it('оставляет только число, если единицы нет', () => {
+    expect(ingredientAmount({ amount: 5 })).toBe('5')
+  })
+
+  it('возвращает пустую строку без ингредиента', () => {
+    expect(ingredientAmount(null)).toBe('')
   })
 })

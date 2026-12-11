@@ -3,8 +3,9 @@ import { useGetRecipeQuery } from '../api/recipesApi'
 import ErrorBanner from '../components/ErrorBanner'
 import Spinner from '../components/Spinner'
 import TagList from '../components/TagList'
-import { formatAmount, formatDateTime, formatMinutes } from '../utils/format'
-import { cuisineLabels, difficultyLabels, labelOf, unitLabels } from '../utils/labels'
+import { formatDateTime, formatMinutes } from '../utils/format'
+import { cuisineLabels, difficultyLabels, labelOf } from '../utils/labels'
+import { ingredientAmount } from '../utils/recipe'
 
 function MetaItem({ label, value }) {
   return (
@@ -86,25 +87,22 @@ export default function RecipePage() {
       <section className="mb-6">
         <h2 className="mb-3 text-xl font-semibold text-slate-900 dark:text-slate-100">Ингредиенты</h2>
         {recipe.ingredients?.length ? (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Ингредиент</th>
-                  <th>Количество</th>
-                  <th>Единица</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recipe.ingredients.map((ingredient) => (
-                  <tr key={ingredient.id ?? `${ingredient.ingredientId}-${ingredient.amount}`}>
-                    <td>{ingredient.ingredientName || '—'}</td>
-                    <td>{formatAmount(ingredient.amount)}</td>
-                    <td>{ingredient.unitLabel || labelOf(unitLabels, ingredient.unit)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="card">
+            <ul className="list">
+              {recipe.ingredients.map((ingredient) => (
+                <li
+                  key={ingredient.id ?? `${ingredient.ingredientId}-${ingredient.amount}`}
+                  className="list-line"
+                >
+                  <span className="text-slate-700 dark:text-slate-200">
+                    {ingredient.ingredientName || '—'}
+                  </span>
+                  <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">
+                    {ingredientAmount(ingredient)}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : (
           <p className="text-sm text-slate-500 dark:text-slate-400">Ингредиенты не указаны.</p>
