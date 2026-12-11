@@ -1,5 +1,6 @@
 import java.security.KeyPairGenerator
 import java.util.Base64
+import org.gradle.api.tasks.Sync
 
 plugins {
     java
@@ -60,6 +61,16 @@ dependencies {
 
     // Source: https://mvnrepository.com/artifact/org.springdoc/springdoc-openapi-starter-webmvc-ui
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
+}
+
+val frontendDist = layout.projectDirectory.dir("frontend/dist")
+
+tasks.processResources {
+    if (frontendDist.asFile.exists()) {
+        from(frontendDist) {
+            into("static")
+        }
+    }
 }
 
 tasks.withType<Test> {
@@ -139,6 +150,27 @@ tasks.register("generateJwtKeys") {
                 "\n-----END PUBLIC KEY-----\n"
         )
         println("Generated JWT RSA keys in ${secretsDir.absolutePath}")
+    }
+}
+
+tasks.register<Sync>("dist") {
+    description = "Builds a portable distribution in dist/"
+    dependsOn("bootJar", "generateJwtKeys")
+    into(layout.projectDirectory.dir("dist"))
+    from(layout.buildDirectory.dir("libs")) {
+        include("*.jar")
+        exclude("*-plain.jar")
+        rename { "receiptbook.jar" }
+    }
+    from(layout.projectDirectory.dir(".secrets")) {
+        into(".secrets")
+    }
+    from(layout.projectDirectory.dir("scripts")) {
+        include("run-local.cmd", "run-local.sh")
+        rename { name -> if (name == "run-local.cmd") "run.cmd" else "run.sh" }
+    }
+    doLast {
+        layout.projectDirectory.file("dist/run.sh").asFile.setExecutable(true)
     }
 }
 
