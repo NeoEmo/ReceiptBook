@@ -25,15 +25,18 @@ public class UserService {
 	private final UserRepository userRepository;
 	private final UserMapper userMapper;
 	private final PasswordEncoder passwordEncoder;
+	private final RefreshTokenService refreshTokenService;
 
 	public UserService(
 			UserRepository userRepository,
 			UserMapper userMapper,
-			PasswordEncoder passwordEncoder
+			PasswordEncoder passwordEncoder,
+			RefreshTokenService refreshTokenService
 	) {
 		this.userRepository = userRepository;
 		this.userMapper = userMapper;
 		this.passwordEncoder = passwordEncoder;
+		this.refreshTokenService = refreshTokenService;
 	}
 
 	@Transactional
@@ -82,11 +85,17 @@ public class UserService {
 
 		userMapper.update(dto, user);
 
+		boolean credentialsChanged = false;
 		if (dto.getEmail() != null && dto.getEmail().isPresent() && dto.getEmail().get() != null) {
 			user.setEmail(normalizeEmail(dto.getEmail().get()));
+			credentialsChanged = true;
 		}
 		if (dto.getPassword() != null && dto.getPassword().isPresent() && dto.getPassword().get() != null) {
 			user.setPasswordDigest(passwordEncoder.encode(dto.getPassword().get()));
+			credentialsChanged = true;
+		}
+		if (credentialsChanged) {
+			refreshTokenService.revokeAllForUser(user);
 		}
 
 		return userMapper.toDTO(user);

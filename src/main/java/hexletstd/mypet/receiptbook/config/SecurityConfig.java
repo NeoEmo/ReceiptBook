@@ -1,13 +1,10 @@
 package hexletstd.mypet.receiptbook.config;
 
-import hexletstd.mypet.receiptbook.security.CustomUserDetailsService;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -15,7 +12,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
@@ -28,17 +24,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
-	private final CustomUserDetailsService userDetailsService;
-	private final PasswordEncoder encoder;
 	private final JwtDecoder decoder;
 
-	public SecurityConfig(
-			CustomUserDetailsService userDetailsService,
-			PasswordEncoder encoder,
-			JwtDecoder decoder
-	) {
-		this.userDetailsService = userDetailsService;
-		this.encoder = encoder;
+	public SecurityConfig(JwtDecoder decoder) {
 		this.decoder = decoder;
 	}
 
@@ -72,7 +60,13 @@ public class SecurityConfig {
 				  "/profile"
 		  )
 		  .permitAll()
-		  .requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login")
+		  .requestMatchers(
+				  HttpMethod.POST,
+				  "/api/users",
+				  "/api/auth/login",
+				  "/api/auth/refresh",
+				  "/api/auth/logout"
+		  )
 		  .permitAll()
 		  .requestMatchers(HttpMethod.GET, "/api/categories", "/api/tags", "/api/tags/**", "/api/ingredients")
 		  .permitAll()
@@ -87,13 +81,6 @@ public class SecurityConfig {
 		  .jwtAuthenticationConverter(jwtAuthenticationConverter())))
 		 .cors(cors -> cors.configurationSource(corsConfigurationSource()));
 		return http.build();
-	}
-
-	@Bean
-	public AuthenticationProvider daoAuthProvider() {
-		var provider = new DaoAuthenticationProvider(userDetailsService);
-		provider.setPasswordEncoder(encoder);
-		return provider;
 	}
 
 	@Bean
@@ -114,11 +101,11 @@ public class SecurityConfig {
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
 		CorsConfiguration config = new CorsConfiguration();
-		config.setAllowedOriginPatterns(List.of("*"));
+		config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		config.setAllowedHeaders(List.of("*"));
 		config.setExposedHeaders(List.of("Location"));
-		config.setAllowCredentials(false);
+		config.setAllowCredentials(true);
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/**", config);

@@ -1,5 +1,6 @@
 package hexletstd.mypet.receiptbook.security;
 
+import hexletstd.mypet.receiptbook.config.AuthProperties;
 import hexletstd.mypet.receiptbook.dto.auth.TokenDTO;
 import hexletstd.mypet.receiptbook.model.User;
 import hexletstd.mypet.receiptbook.model.enums.Role;
@@ -12,22 +13,24 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class JWTUtils {
-	public static final long EXPIRATION_SECONDS = 3600;
 	private final JwtEncoder encoder;
+	private final AuthProperties authProperties;
 
-	public JWTUtils(JwtEncoder encoder) {
+	public JWTUtils(JwtEncoder encoder, AuthProperties authProperties) {
 		this.encoder = encoder;
+		this.authProperties = authProperties;
 	}
 
 	public TokenDTO generateToken(User user) {
 		Instant now = Instant.now();
+		long expirationSeconds = Math.max(1, authProperties.getAccessTokenTtl().toSeconds());
 		Role role = user.getRole() == null ? Role.USER : user.getRole();
 
 		JwtClaimsSet claims = JwtClaimsSet
 			.builder()
 		 .issuer("receiptbook")
 		 .issuedAt(now)
-		 .expiresAt(now.plusSeconds(EXPIRATION_SECONDS))
+		 .expiresAt(now.plusSeconds(expirationSeconds))
 		 .subject(String.valueOf(user.getId()))
 		 .claim("email", user.getEmail())
 		 .claim("roles", List.of(role.name()))
@@ -36,7 +39,7 @@ public class JWTUtils {
 		TokenDTO token = new TokenDTO();
 		token.setToken(encoder.encode(JwtEncoderParameters.from(claims)).getTokenValue());
 		token.setTokenType("Bearer");
-		token.setExpiresIn(EXPIRATION_SECONDS);
+		token.setExpiresIn(expirationSeconds);
 		return token;
 	}
 }

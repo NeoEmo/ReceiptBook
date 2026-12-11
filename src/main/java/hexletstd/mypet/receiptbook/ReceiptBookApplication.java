@@ -1,8 +1,11 @@
 package hexletstd.mypet.receiptbook;
 
+import hexletstd.mypet.receiptbook.config.AuthProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Точка входа ReceiptBook.
@@ -12,6 +15,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
  */
 @SpringBootApplication
 @EnableJpaAuditing
+@EnableScheduling
+@EnableConfigurationProperties(AuthProperties.class)
 public class ReceiptBookApplication {
 	public static void main(String[] args) {
 		SpringApplication.run(ReceiptBookApplication.class, args);
