@@ -10,7 +10,6 @@ import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
 import hexletstd.mypet.receiptbook.mapper.BookMapper;
 import hexletstd.mypet.receiptbook.model.Book;
 import hexletstd.mypet.receiptbook.model.User;
-import hexletstd.mypet.receiptbook.model.enums.BookVisibility;
 import hexletstd.mypet.receiptbook.repository.BookRepository;
 import hexletstd.mypet.receiptbook.repository.RecipeRepository;
 import hexletstd.mypet.receiptbook.security.BookAccess;
@@ -89,10 +88,6 @@ public class BookService {
 		validatePatch(dto);
 
 		bookMapper.update(dto, book);
-		if (book.getVisibility() == null) {
-			book.setVisibility(BookVisibility.PRIVATE);
-		}
-
 		return toDto(book);
 	}
 
@@ -119,6 +114,11 @@ public class BookService {
 			if (title == null || title.isBlank()) {
 				throw new BadRequestException("Book title must not be blank");
 			}
+		}
+		if (dto.getVisibility() != null
+				&& dto.getVisibility().isPresent()
+				&& dto.getVisibility().get() == null) {
+			throw new BadRequestException("Visibility is required");
 		}
 	}
 

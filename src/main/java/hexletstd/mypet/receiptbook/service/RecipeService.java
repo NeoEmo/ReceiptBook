@@ -125,23 +125,17 @@ public class RecipeService {
 		if (dto.getTitle() == null || dto.getTitle().isBlank()) {
 			throw new BadRequestException("Recipe title must not be blank");
 		}
-		if (dto.getCategoryId() == null) {
-			throw new BadRequestException("Category is required");
-		}
-		if (dto.getDifficulty() == null) {
-			throw new BadRequestException("Difficulty is required");
-		}
 		if (dto.getBookId() == null) {
 			throw new BadRequestException("Book is required");
 		}
-		if (dto.getPortions() == null || dto.getPortions() < 1) {
-			throw new BadRequestException("Portions must be at least 1");
-		}
-		if (dto.getCalories() == null || dto.getCalories() < 0) {
-			throw new BadRequestException("Calories must not be negative");
-		}
 		if (dto.getTime() == null || dto.getTime() < 1) {
 			throw new BadRequestException("Time must be at least 1");
+		}
+		if (dto.getPortions() != null && dto.getPortions() < 1) {
+			throw new BadRequestException("Portions must be at least 1");
+		}
+		if (dto.getCalories() != null && dto.getCalories() < 0) {
+			throw new BadRequestException("Calories must not be negative");
 		}
 
 		validateSteps(dto.getSteps());
@@ -155,25 +149,15 @@ public class RecipeService {
 				throw new BadRequestException("Recipe title must not be blank");
 			}
 		}
-		if (dto.getCategoryId() != null
-				&& dto.getCategoryId().isPresent()
-				&& dto.getCategoryId().get() == null) {
-			throw new BadRequestException("Category is required");
-		}
-		if (dto.getDifficulty() != null
-				&& dto.getDifficulty().isPresent()
-				&& dto.getDifficulty().get() == null) {
-			throw new BadRequestException("Difficulty is required");
-		}
 		if (dto.getPortions() != null && dto.getPortions().isPresent()) {
 			Integer portions = dto.getPortions().get();
-			if (portions == null || portions < 1) {
+			if (portions != null && portions < 1) {
 				throw new BadRequestException("Portions must be at least 1");
 			}
 		}
 		if (dto.getCalories() != null && dto.getCalories().isPresent()) {
 			Integer calories = dto.getCalories().get();
-			if (calories == null || calories < 0) {
+			if (calories != null && calories < 0) {
 				throw new BadRequestException("Calories must not be negative");
 			}
 		}
@@ -221,10 +205,7 @@ public class RecipeService {
 	}
 
 	private void validateCategory(Recipe recipe, Long categoryId) {
-		if (categoryId == null) {
-			throw new BadRequestException("Category is required");
-		}
-		if (recipe.getCategory() == null) {
+		if (categoryId != null && recipe.getCategory() == null) {
 			throw new ResourceNotFoundException("Category with id " + categoryId + " not found");
 		}
 	}
