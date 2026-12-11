@@ -1,7 +1,20 @@
-import { Link, Outlet } from 'react-router-dom'
+import { useDispatch, useSelector } from 'react-redux'
+import { Link, Outlet, useNavigate } from 'react-router-dom'
+import { selectAuthStatus, selectUser } from '../features/auth/authSlice'
+import { logoutSession } from '../features/auth/thunks'
 import ThemeToggle from '../features/theme/ThemeToggle'
 
 export default function Layout() {
+  const status = useSelector(selectAuthStatus)
+  const user = useSelector(selectUser)
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+
+  const handleLogout = async () => {
+    await dispatch(logoutSession())
+    navigate('/', { replace: true })
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -14,6 +27,34 @@ export default function Layout() {
           </Link>
           <nav className="flex items-center gap-4 text-sm">
             <Link to="/">Книги</Link>
+
+            {status === 'unknown' ? (
+              <span className="text-slate-400 dark:text-slate-500">Проверяем сессию…</span>
+            ) : null}
+
+            {status === 'anonymous' ? (
+              <>
+                <Link to="/login">Войти</Link>
+                <Link to="/register" className="btn btn-secondary px-3 py-1.5">
+                  Регистрация
+                </Link>
+              </>
+            ) : null}
+
+            {status === 'authenticated' ? (
+              <>
+                <Link
+                  to="/profile"
+                  className="max-w-[12rem] truncate text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                >
+                  {user?.fullName || user?.email || 'Профиль'}
+                </Link>
+                <button type="button" className="btn btn-secondary px-3 py-1.5" onClick={handleLogout}>
+                  Выйти
+                </button>
+              </>
+            ) : null}
+
             <ThemeToggle />
           </nav>
         </div>

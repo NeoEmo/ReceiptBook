@@ -7,9 +7,127 @@ const STATUS_MESSAGES = {
   500: 'Ошибка на сервере',
 }
 
-export function getApiErrorMessage(error) {
+// Сервер отвечает по-английски; известные сообщения переводим, чтобы текст был понятен
+const SERVER_MESSAGES = {
+  'Authentication required': 'Требуется вход в аккаунт',
+  'Invalid email or password': 'Неверный email или пароль',
+  'Access denied': 'Недостаточно прав для этого действия',
+  'Current password is required to change email or password':
+    'Чтобы изменить email или пароль, введите текущий пароль',
+  'Current password is incorrect': 'Текущий пароль неверен',
+  'Full name must not be blank': 'Имя не может быть пустым',
+  'Email must not be blank': 'Email не может быть пустым',
+  'Invalid request data': 'Проверьте введённые данные',
+  'Malformed request body': 'Не удалось прочитать данные запроса',
+  'Refresh token is required': 'Сессия истекла, войдите заново',
+}
+
+// Правила для сообщений, которые сервер собирает динамически («X with id 5 not found»)
+const SERVER_MESSAGE_RULES = [
+  [/^User with email .+ already exists$/i, 'Пользователь с таким email уже зарегистрирован'],
+  [/^User with id \d+ not found$/i, 'Пользователь не найден'],
+  [/^Tag with id \d+ not found$/i, 'Тег не найден'],
+  [/^Book with id \d+ not found$/i, 'Книга не найдена'],
+  [/^Recipe with id \d+ not found$/i, 'Рецепт не найден'],
+  [/already exists$/i, 'Такая запись уже существует'],
+  [/not found$/i, 'Не найдено или нет доступа'],
+  [/don't have permission/i, 'Недостаточно прав для этого действия'],
+]
+
+function translateServerMessage(message) {
+  if (SERVER_MESSAGES[message]) {
+    return SERVER_MESSAGES[message]
+  }
+
+  for (const [pattern, replacement] of SERVER_MESSAGE_RULES) {
+    if (pattern.test(message)) {
+      return replacement
+    }
+  }
+
+  return message
+}
+
+const FIELD_LABELS = {
+  fullName: 'Имя',
+  email: 'Email',
+  password: 'Пароль',
+  currentPassword: 'Текущий пароль',
+  title: 'Название',
+  description: 'Описание',
+  time: 'Время',
+  portions: 'Порции',
+  calories: 'Калории',
+  bookId: 'Книга',
+  categoryId: 'Категория',
+  tagIds: 'Теги',
+  ingredients: 'Ингредиенты',
+  steps: 'Шаги',
+  difficulty: 'Сложность',
+  cuisine: 'Кухня',
+  amount: 'Количество',
+  unit: 'Единица измерения',
+}
+
+const CONSTRAINT_MESSAGES = [
+  [/must not be blank/i, 'не может быть пустым'],
+  [/must not be null/i, 'обязательное поле'],
+  [/must be a well-formed email address/i, 'некорректный email'],
+  [/size must be between (\d+) and (\d+)/i, (match) => `длина должна быть от ${match[1]} до ${match[2]} символов`],
+  [/must be greater than or equal to (\d+)/i, (match) => `значение должно быть не меньше ${match[1]}`],
+  [/must be greater than (\d+)/i, (match) => `значение должно быть больше ${match[1]}`],
+  [/must be less than or equal to (\d+)/i, (match) => `значение должно быть не больше ${match[1]}`],
+]
+
+function translateDetail(detail) {
+  const text = String(detail).trim()
+  const separator = text.indexOf(':')
+
+  if (separator === -1) {
+    return text
+  }
+
+  const field = text.slice(0, separator).trim()
+  const rest = text.slice(separator + 1).trim()
+  const label = FIELD_LABELS[field] || field
+
+  for (const [pattern, replacement] of CONSTRAINT_MESSAGES) {
+    const match = rest.match(pattern)
+
+    if (match) {
+      const message = typeof replacement === 'function' ? replacement(match) : replacement
+      return `${label}: ${message}`
+    }
+  }
+
+  return `${label}: ${rest}`
+}
+
+// Бэкенд присылает details строкой вида "[email: must not be blank]", реже — массивом
+function normalizeDetails(details) {
+  if (Array.isArray(details)) {
+    return details.filter((item) => typeof item === 'string' && item.trim())
+  }
+
+  if (typeof details === 'string') {
+    const inner = details.trim().replace(/^\[/, '').replace(/\]$/, '')
+
+    if (!inner) {
+      return []
+    }
+
+    return inner
+      .split(/,\s*(?=[A-Za-z_$][\w$]*\s*:)/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+  }
+
+  return []
+}
+
+export function getApiErrorMessage(error, fallback = '') {
   if (!error) {
-    return ''
+    return fallback
   }
 
   if (error.status === 'FETCH_ERROR') {
@@ -28,18 +146,25 @@ export function getApiErrorMessage(error) {
     }
 
     if (data && typeof data === 'object') {
-      const details = Array.isArray(data.details)
-        ? data.details.filter((item) => typeof item === 'string' && item.trim())
-        : []
-      const base = STATUS_MESSAGES[error.status] || data.message || ''
+      const details = normalizeDetails(data.details).map(translateDetail)
 
       if (details.length > 0) {
-        return [base, ...details].filter(Boolean).join(': ')
+        return details.join('; ')
       }
 
-      if (base) {
-        return base
+      const serverMessage = typeof data.message === 'string' ? data.message.trim() : ''
+
+      if (serverMessage) {
+        return translateServerMessage(serverMessage)
       }
+
+      if (STATUS_MESSAGES[error.status]) {
+        return STATUS_MESSAGES[error.status]
+      }
+    }
+
+    if (STATUS_MESSAGES[error.status]) {
+      return STATUS_MESSAGES[error.status]
     }
 
     if (error.status) {
@@ -51,5 +176,5 @@ export function getApiErrorMessage(error) {
     return error.message
   }
 
-  return 'Не удалось выполнить запрос'
+  return fallback || 'Не удалось выполнить запрос'
 }

@@ -1,0 +1,143 @@
+import { useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import FormField from '../components/FormField'
+import { selectAuthStatus } from '../features/auth/authSlice'
+import { registerAndLogin } from '../features/auth/thunks'
+import { getApiErrorMessage } from '../utils/errors'
+
+const EMPTY_FORM = { fullName: '', email: '', password: '', confirmPassword: '' }
+
+export default function RegisterPage() {
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+  const status = useSelector(selectAuthStatus)
+  const [values, setValues] = useState(EMPTY_FORM)
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  if (status === 'authenticated') {
+    return <Navigate to="/" replace />
+  }
+
+  const change = (field) => (event) => {
+    setValues((previous) => ({ ...previous, [field]: event.target.value }))
+  }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setError('')
+
+    if (!values.fullName.trim() || !values.email.trim()) {
+      setError('Заполните имя и email')
+      return
+    }
+
+    if (values.password.length < 8) {
+      setError('Пароль должен быть не короче 8 символов')
+      return
+    }
+
+    if (values.password !== values.confirmPassword) {
+      setError('Пароли не совпадают')
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      await dispatch(
+        registerAndLogin({
+          fullName: values.fullName.trim(),
+          email: values.email.trim(),
+          password: values.password,
+        }),
+      )
+      navigate('/', { replace: true })
+    } catch (apiError) {
+      setError(getApiErrorMessage(apiError))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-md">
+      <div className="card">
+        <div className="card-body">
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Регистрация</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Аккаунт нужен, чтобы добавлять книги и рецепты.
+          </p>
+
+          <form className="mt-5 space-y-4" onSubmit={handleSubmit} noValidate>
+            <FormField label="Имя" htmlFor="register-full-name">
+              <input
+                id="register-full-name"
+                className="input"
+                type="text"
+                autoComplete="name"
+                value={values.fullName}
+                onChange={change('fullName')}
+              />
+            </FormField>
+
+            <FormField label="Email" htmlFor="register-email">
+              <input
+                id="register-email"
+                className="input"
+                type="email"
+                autoComplete="email"
+                value={values.email}
+                onChange={change('email')}
+              />
+            </FormField>
+
+            <FormField
+              label="Пароль"
+              htmlFor="register-password"
+              hint="Минимум 8 символов"
+            >
+              <input
+                id="register-password"
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                value={values.password}
+                onChange={change('password')}
+              />
+            </FormField>
+
+            <FormField label="Пароль ещё раз" htmlFor="register-confirm">
+              <input
+                id="register-confirm"
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                value={values.confirmPassword}
+                onChange={change('confirmPassword')}
+              />
+            </FormField>
+
+            {error ? (
+              <p
+                role="alert"
+                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+              >
+                {error}
+              </p>
+            ) : null}
+
+            <button type="submit" className="btn btn-primary w-full" disabled={isSubmitting}>
+              {isSubmitting ? 'Создаём аккаунт…' : 'Зарегистрироваться'}
+            </button>
+          </form>
+
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+            Уже есть аккаунт? <Link to="/login">Войдите</Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,112 @@
+import { useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import FormField from '../components/FormField'
+import { selectAuthNotice, selectAuthStatus } from '../features/auth/authSlice'
+import { loginWithCredentials } from '../features/auth/thunks'
+import { getApiErrorMessage } from '../utils/errors'
+
+export default function LoginPage() {
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const status = useSelector(selectAuthStatus)
+  const storeNotice = useSelector(selectAuthNotice)
+  const [values, setValues] = useState({ email: '', password: '' })
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const from = location.state?.from || '/'
+  const notice = location.state?.message || storeNotice
+
+  if (status === 'authenticated') {
+    return <Navigate to={from} replace />
+  }
+
+  const change = (field) => (event) => {
+    setValues((previous) => ({ ...previous, [field]: event.target.value }))
+  }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setError('')
+
+    if (!values.email.trim() || !values.password) {
+      setError('Введите email и пароль')
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      await dispatch(
+        loginWithCredentials({ email: values.email.trim(), password: values.password }),
+      )
+      navigate(from, { replace: true })
+    } catch (apiError) {
+      setError(getApiErrorMessage(apiError))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-md">
+      <div className="card">
+        <div className="card-body">
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Вход</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Войдите, чтобы создавать и редактировать свои рецепты.
+          </p>
+
+          {notice ? (
+            <p className="mt-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-200">
+              {notice}
+            </p>
+          ) : null}
+
+          <form className="mt-5 space-y-4" onSubmit={handleSubmit} noValidate>
+            <FormField label="Email" htmlFor="login-email">
+              <input
+                id="login-email"
+                className="input"
+                type="email"
+                autoComplete="email"
+                value={values.email}
+                onChange={change('email')}
+              />
+            </FormField>
+
+            <FormField label="Пароль" htmlFor="login-password">
+              <input
+                id="login-password"
+                className="input"
+                type="password"
+                autoComplete="current-password"
+                value={values.password}
+                onChange={change('password')}
+              />
+            </FormField>
+
+            {error ? (
+              <p
+                role="alert"
+                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+              >
+                {error}
+              </p>
+            ) : null}
+
+            <button type="submit" className="btn btn-primary w-full" disabled={isSubmitting}>
+              {isSubmitting ? 'Входим…' : 'Войти'}
+            </button>
+          </form>
+
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+            Нет аккаунта? <Link to="/register">Зарегистрируйтесь</Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
