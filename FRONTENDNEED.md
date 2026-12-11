@@ -14,11 +14,14 @@
 ### Базовый URL и авторизация
 
 - Все запросы — через `/api` (Vite proxy уже настроен).
-- JWT передаётся в заголовке:
+- Access-токен JWT передаётся в заголовке:
   ```text
   Authorization: Bearer <token>
   ```
-- Токен хранится только в памяти Redux. Перезагрузка страницы = разлогин (до refresh-токенов).
+- Access-токен живёт **15 минут** и хранится только в памяти Redux.
+- Refresh-токен живёт **30 дней** и хранится в `HttpOnly` cookie `refresh_token`
+  с `SameSite=Strict` и `Path=/api/auth`. JavaScript его не читает.
+- Все запросы к API должны идти с `credentials: 'include'`, чтобы браузер отправлял cookie.
 - `GET /api/users/me` возвращает `id`, `fullName`, `email`, `role`. По `id`/`role` фронт решает,
   показывать ли кнопки редактирования/удаления.
 
@@ -29,7 +32,7 @@
 - `sort` — только из белого списка:
   - книги: `title`, `createdAt`, `updatedAt`;
   - рецепты: `title`, `createdAt`, `updatedAt`, `time`, `calories`.
-- Невалидный `sort`/`page`/`id` должен давать 400, а не 500 (бэкенд закроет это в Stage 2).
+- Невалидный `sort`/`page`/`size`/`id` даёт `400`, а не `500`.
 
 ### PATCH
 
@@ -104,10 +107,25 @@
 
 ### Сессия и refresh
 
-- Сейчас access-токен живёт 1 час, refresh-токенов нет.
-- F5 разлогинивает — это принято для v1.
-- Refresh-токены/отзыв сессий — Stage 4 backend-плана.
+- `POST /api/auth/login` возвращает access-токен и ставит refresh-cookie.
+- `POST /api/auth/refresh` без тела запроса:
+  - читает refresh-cookie;
+  - ротирует токен и ставит новую cookie;
+  - возвращает новый access-токен `{token, tokenType, expiresIn}`.
+- `POST /api/auth/logout` отзывает текущий refresh-токен, очищает cookie и возвращает `204`.
+- На старте приложения фронт вызывает `POST /api/auth/refresh`:
+  - `200` — пользователь авторизован;
+  - `401` — пользователь аноним, показываем `/login`.
+- При `401` на обычный запрос: один раз вызвать `refresh`, повторить исходный запрос.
+  Если refresh вернул `401` — очистить auth и перейти на `/login`.
+- При смене email или пароля backend отзывает все refresh-токены пользователя.
+  После успешной смены нужно попросить пользователя войти заново.
+- Повторное использование старого refresh-токена трактуется как компрометация:
+  backend отзывает все сессии пользователя, все последующие refresh дают `401`.
 
 ### CORS
 
-- CORS открыт для локальной разработки; Vite proxy `/api` → `http://localhost:8080`.
+- Для локальной разработки разрешены `http://localhost:*` и `http://127.0.0.1:*`
+  с `credentials: true`.
+- Vite proxy `/api` → `http://localhost:8080` сохраняет same-origin, поэтому cookie
+  работают и без прямого CORS.

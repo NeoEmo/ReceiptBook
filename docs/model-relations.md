@@ -95,7 +95,15 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - Не имеют самостоятельных эндпоинтов.
 - Вложены в рецепт.
 - `Step.stepNumber` назначается сервисом по порядку списка.
-- `RecipeIngredient` хранит `amount` и `unit`.
+- `RecipeIngredient` хранит `amount` и `unit`; пара `(recipe_id, ingredient_id)` уникальна.
+
+#### `RefreshToken`
+
+- Одна запись на активную сессию пользователя.
+- Хранит только SHA-256 хеш значения токена.
+- `expiresAt`, `createdAt`, `revokedAt`, `replacedById`, `@Version`.
+- При ротации старый токен отзывается и ссылается на новый через `replacedById`.
+- Просроченные и давно отозванные записи удаляются по расписанию.
 
 ## DTO
 
@@ -116,8 +124,9 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 
 ## Сервисы
 
-- `UserService` — регистрация, профиль, обновление, проверка self/admin.
+- `UserService` — регистрация, профиль, обновление, проверка self/admin, отзыв сессий при смене credentials.
 - `AdminBootstrapService` — создание администратора, если его ещё нет.
+- `RefreshTokenService` — выдача, ротация, отзыв и очистка refresh-токенов.
 - `BookService` — CRUD, пагинация, фильтры, видимость, `recipeCount`.
 - `RecipeService` — CRUD, вложенные шаги/ингредиенты, проверки категории/тегов/ингредиентов.
 - `CategoryService` — только чтение.
@@ -127,12 +136,13 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 
 ## Безопасность
 
-- JWT RS256, access-токен на 1 час.
+- JWT RS256, access-токен на 15 минут.
+- Refresh-токен — случайная строка на 30 дней, хранится в `HttpOnly` cookie и в БД только как SHA-256 хеш.
 - Пароли — BCrypt.
 - Роли в claim `roles`, префикс `ROLE_`.
 - `SecurityConfig`: stateless, JWT resource server, публичные GET книг/рецептов/справочников,
-  регистрация и логин, Swagger; остальное требует аутентификации.
-- `CurrentUser` достаёт пользователя из `SecurityContext`.
+  регистрация, логин, refresh и logout, Swagger; остальное требует аутентификации.
+- `CurrentUser` достаёт пользователя из `SecurityContext` по `user.id`.
 - `AdminBootstrapService` + `LocalAdminInitializer` / `WebAdminInitializer`:
   - `local` — дефолтный `admin@admin.com` / `admin`;
   - `web` — обязательные `APP_ADMIN_EMAIL` / `APP_ADMIN_PASSWORD`, иначе старт падает;
@@ -148,9 +158,9 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 
 `GlobalExceptionsHandler` возвращает:
 
-- `400` — валидация, некорректный JSON;
-- `401` — неверный логин;
-- `403` — нет прав;
+- `400` — валидация, некорректный JSON/параметры;
+- `401` — неверный логин, нет/просрочен токен, невалидный refresh;
+- `403` — нет прав или неверный `currentPassword`;
 - `404` — ресурс не найден/скрыт;
 - `409` — дубликат или конфликт версий;
 - `500` — непредвиденная ошибка.
@@ -161,20 +171,18 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `test` — H2 in-memory.
 - `web` — PostgreSQL через переменные окружения.
 - JWT-ключи — `.secrets/`, генерируются `generateJwtKeys`.
-- Flyway пока не подключён; `web` использует `ddl-auto: update`.
+- Flyway подключён: отдельные наборы миграций для H2 и PostgreSQL, `ddl-auto: validate`.
 
 ## Тесты
 
 - `ApiIntegrationTest` — H2, MockMvc: регистрация, логин, JWT, книги, рецепты, видимость, права,
-  контракт обязательных/необязательных полей, PATCH-семантика, админ-независимые проверки.
+  контракт обязательных/необязательных полей, PATCH-семантика, refresh-токены, админ-независимые проверки.
 - `ReceiptBookApplicationTests` — проверка контекста в профиле `test`.
+- `MigrationParityTest` — одинаковый набор версий миграций для H2 и PostgreSQL.
 - Testcontainers-конфигурация зарезервирована для будущих parity-тестов с PostgreSQL.
 
 ## Известные долги
 
-- JWT `sub` пока email; планируется `user.id`.
-- Нет `currentPassword` при смене email/пароля.
-- Нет 400-обработчиков для `MethodArgumentTypeMismatchException`/`BindException`.
-- Нет Flyway.
 - N+1 при подсчёте рецептов и загрузке связей.
 - Нет со-авторов, предложений изменений и форков.
+- PostgreSQL-миграции пока не проверяются автоматически через Testcontainers.

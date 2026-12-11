@@ -91,11 +91,41 @@ curl -X POST http://localhost:8080/api/auth/login \
   -d '{"email":"ivan@example.com","password":"password123"}'
 ```
 
-Ответ содержит `token`. Дальше передаём его в заголовке:
+Ответ содержит `token` (access-токен на 15 минут) и заголовок `Set-Cookie`
+с refresh-токеном. Дальше access-токен передаём в заголовке:
 
 ```text
 Authorization: Bearer <token>
 ```
+
+Refresh-токен живёт 30 дней, хранится в `HttpOnly` cookie `refresh_token`
+и недоступен JavaScript. Для браузера все запросы к `/api` должны идти
+с `credentials: 'include'`.
+
+3. Обновление сессии:
+
+```bash
+curl -X POST http://localhost:8080/api/auth/refresh \
+  -b cookies.txt -c cookies.txt
+```
+
+4. Выход:
+
+```bash
+curl -X POST http://localhost:8080/api/auth/logout \
+  -b cookies.txt -c cookies.txt
+```
+
+Для `curl` сохраняйте cookie из логина:
+
+```bash
+curl -c cookies.txt -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ivan@example.com","password":"password123"}'
+```
+
+При смене email или пароля все refresh-токены пользователя отзываются —
+после этого нужно войти заново.
 
 ## Администратор
 
@@ -118,12 +148,24 @@ docker compose up --build
 В контейнере фронтенд собирается в статику и раздаётся Spring Boot.
 Это не Vite dev server с HMR; для разработки фронта используйте `npm run dev`.
 
+## Миграции базы данных
+
+- Схема управляется Flyway; Hibernate работает в режиме `ddl-auto: validate`.
+- Для H2 (`local`, `test`) миграции лежат в `src/main/resources/db/migration/h2`.
+- Для PostgreSQL (`web`) — в `src/main/resources/db/migration/postgresql`.
+- При изменении схемы добавляйте файлы с одинаковой версией в оба каталога,
+  например `V3__add_field.sql`.
+- Локальная H2-база хранится в `~/.receiptbook/db`. Если схема не совпадает
+  с миграциями, удалите каталог и запустите приложение заново.
+
 ## Эндпоинты
 
 | Метод | Путь | Доступ |
 |---|---|---|
 | POST | `/api/users` | все |
 | POST | `/api/auth/login` | все |
+| POST | `/api/auth/refresh` | все (по refresh-cookie) |
+| POST | `/api/auth/logout` | все (по refresh-cookie) |
 | GET | `/api/users/me` | авторизованный |
 | PATCH | `/api/users/me` | авторизованный |
 | GET | `/api/categories` | все |
