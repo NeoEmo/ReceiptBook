@@ -148,6 +148,48 @@ docker compose up --build
 В контейнере фронтенд собирается в статику и раздаётся Spring Boot.
 Это не Vite dev server с HMR; для разработки фронта используйте `npm run dev`.
 
+## Переносимый jar
+
+Собрать jar с фронтендом и подготовить папку для переноса:
+
+```bash
+make build
+make dist
+```
+
+`make dist` создаёт `dist/`:
+
+```text
+dist/
+  receiptbook.jar
+  .secrets/
+  run.cmd
+  run.sh
+```
+
+Запуск:
+
+```bat
+cd dist
+run.cmd
+```
+
+```bash
+cd dist
+./run.sh
+```
+
+Требования:
+
+- **Java 25** — jar собран под этот toolchain;
+- `.secrets/` должна лежать рядом с jar;
+- запускать из папки `dist` (или задать `JWT_PRIVATE_KEY_PATH` / `JWT_PUBLIC_KEY_PATH`);
+- по умолчанию приложение доступно только с `127.0.0.1:8080`;
+- для доступа по сети добавьте `--server.address=0.0.0.0`;
+- H2-база создаётся в `~/.receiptbook/db`.
+
+`dist/` добавлен в `.gitignore`.
+
 ## Миграции базы данных
 
 - Схема управляется Flyway; Hibernate работает в режиме `ddl-auto: validate`.
