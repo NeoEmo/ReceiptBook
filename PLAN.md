@@ -9,19 +9,21 @@
 
 > Обновляется вручную после каждого этапа. Процент — приблизительный: выполненные пункты / все пункты этапа, где 🟡 считается за 0.5. Этап закрыт, когда все пункты ✅ и выполнены критерии готовности.
 
-**Текущая точка:** этап 1 закрыт, входим в этап 2 (стабилизация).
+**Текущая точка:** этап 1 закрыт; Stage 2 P0 в основном закрыт, остался Flyway. Фронтенд — этап 2 (аутентификация). Локальный Docker-образ добавлен.
+
+**Связанные документы:** `FRONTPLAN.md` (frontend), `BACKENDNEED.md` (потребности фронта), `FRONTENDNEED.md` (контракт бэкенда для фронта).
 
 | Этап | Статус | Прогресс | Основные блокеры |
 |---|---|---|---|
 | 0. Базовая линия | ✅ готов | `██████████` 100% | — |
 | 1. Рабочий прототип | ✅ готов | `██████████` 100% | — |
-| 2. Стабилизация | 🟡 начат | `█░░░░░░░░░` ~10% | P0-фиксы из ревью, Flyway, приведение контракта полей в код |
+| 2. Стабилизация | 🟡 идёт | `████░░░░░░` ~40% | Flyway, email-стратегия, N+1, Docker build |
 | 3. Коллаборация v1 | ⬜ не начат | `░░░░░░░░░░` 0% | — |
 | 4. Безопасность и аккаунты | ⬜ не начат | `░░░░░░░░░░` 0% | — |
 | 5. Соцфункции и UI | ⬜ не начат | `░░░░░░░░░░` 0% | — |
 | 6. Деплой и локальная версия | ⬜ не начат | `░░░░░░░░░░` 0% | — |
 
-**Ближайший шаг:** закрыть P0 этапа 2: JWT `sub=id`, 400 на невалидные параметры, единая политика `tagIds`, `currentPassword`, тестовый профиль, 401/403, валидация `visibility`. Затем — Flyway и P1-пункты.
+**Ближайший шаг:** Stage 2 P0 закрыт (JWT `sub=id`, 400, `tagIds`, `currentPassword`, 401/403, `visibility`). Остались Flyway, email-стратегия и P1-пункты; Docker-образ добавлен.
 
 ## 1. Цель проекта
 
@@ -81,10 +83,10 @@
 - 🟡 **H2 shutdown warning** при остановке приложения — безобидный, но лучше убрать.
 - 🟡 **Security warning** про `AuthenticationProvider`; логин работает, но конфигурацию можно упростить.
 - 🟡 **Изменения застейджены, но не закоммичены**; `docs/` не застейджен.
-- ⬜ **JWT `sub = email`**: после смены email старый токен может ассоциироваться с другим пользователем; перейти на `user.id`.
-- ⬜ **Некорректные path/query параметры** (`/api/books/abc`, `?page=abc`) дают 500; нужны обработчики 400.
-- ⬜ **`BookService` молча теряет несуществующие `tagIds`**; нужна единая строгая политика с `RecipeService`.
-- ⬜ **Смена email/пароля без текущего пароля** — security gap.
+- ✅ **JWT `sub = user.id`**; `CurrentUser` ищет по id; email — в claim.
+- ✅ **Некорректные path/query параметры** (`/api/books/abc`, `?page=abc`, `?sort=...`) дают 400.
+- ✅ **`BookService` и `RecipeService` единообразно проверяют `tagIds`** (404).
+- ✅ **Смена email/пароля требует `currentPassword`**.
 - ✅ **`ReceiptBookApplicationTests`** переведён на `@ActiveProfiles("test")`.
 - ⬜ **`MAX_LIMIT` → `MAX_SEARCH_LIMIT`**, `safeLimit` вынести в `SearchLimits`, `Math.clamp` в Tag/Ingredient.
 - ✅ **Контракт полей Book/Recipe** зафиксирован в 3.7 и приведён в код:
@@ -252,6 +254,24 @@
 - Timestamps после `@EnableJpaAuditing`.
 - Email: case-insensitive duplicate/login.
 
+### 3.8. Контракт с фронтендом
+
+- Фронтенд: `frontend/` (Vite + React + RTK Query), прокси `/api` → `http://localhost:8080`.
+- Базовый контракт описан в `FRONTENDNEED.md`:
+  - `Authorization: Bearer <token>`;
+  - пагинация с 1, `PageDTO`;
+  - `sort` только из белого списка;
+  - PATCH — только изменённые поля, коллекции целиком;
+  - необязательные поля могут отсутствовать в JSON, пустые коллекции — `[]`;
+  - ошибки `{message, details}`, коды 400/401/403/404/409;
+  - права: владелец/админ, приватность через 404/403.
+- Потребности фронта из `BACKENDNEED.md`:
+  - ✅ `GET /api/tags/{id}` — добавлен;
+  - ✅ 400 вместо 500 на невалидные `sort`/`page`/`id`;
+  - ✅ `currentPassword` — добавлен; фронт может включать смену email/пароля;
+  - ⬜ refresh-токены — Stage 4, фронт пока хранит access-токен в памяти.
+- `FRONTENDNEED.md` — обратный контракт: что бэкенд ожидает от фронта.
+
 ## 4. Этапы разработки
 
 ### Этап 0. Базовая линия и гигиена
@@ -372,12 +392,12 @@
 
 - ✅ `@EnableJpaAuditing` включён.
 - ✅ Проверить `createdAt`/`updatedAt` в тестах.
-- ⬜ JWT `sub` → `user.id`; `CurrentUser` по id; тест смены email.
-- ⬜ 400 для `MethodArgumentTypeMismatchException`, `BindException`, `HandlerMethodValidationException`.
-- ⬜ Единая строгая политика `tagIds` (404) для Book и Recipe.
-- ⬜ `currentPassword` для смены email/пароля.
+- ✅ JWT `sub` → `user.id`; `CurrentUser` по id; тест смены email.
+- ✅ 400 для `MethodArgumentTypeMismatchException`, `BindException`, `HandlerMethodValidationException`.
+- ✅ Единая строгая политика `tagIds` (404) для Book и Recipe.
+- ✅ `currentPassword` для смены email/пароля.
 - ✅ `@ActiveProfiles("test")` для `ReceiptBookApplicationTests`; Testcontainers — отдельный тег/профиль.
-- ⬜ 401 для неаутентифицированных, 403 — для запрета.
+- ✅ 401 для неаутентифицированных, 403 — для запрета.
 - ✅ Явная валидация `visibility` в PATCH.
 - ✅ Переименовать корневой пакет в Java-стиль.
 - ⬜ Подключить Flyway:
@@ -398,6 +418,7 @@
 - ⬜ `MAX_LIMIT` → `MAX_SEARCH_LIMIT`; `SearchLimits`; `Math.clamp` в Tag/Ingredient.
 - ⬜ Уникальность `(recipe_id, ingredient_id)`.
 - ⬜ LIKE: `Locale.ROOT` + escape `%`/`_`.
+- ✅ `GET /api/tags/{id}` для фронтенда.
 - ✅ Механизм создания первого администратора (env-переменные для web, дефолт для local).
 - ✅ OpenAPI/Swagger.
 - ✅ Зафиксировать версию PostgreSQL для Testcontainers.
@@ -543,12 +564,13 @@
 **Веб-версия:**
 
 - ⬜ PostgreSQL.
-- ⬜ Dockerfile / docker-compose.
+- 🟡 Dockerfile / docker-compose добавлены; сборка не проверена (Docker daemon off).
 - ⬜ Секреты и ключи через окружение.
 - ⬜ CI/CD.
 - ⬜ Health checks, логирование, мониторинг.
 - ⬜ Бэкапы БД.
 - ⬜ Ротация JWT-ключей.
+- ✅ Сборка `frontend/dist` в `src/main/resources/static` и SPA-fallback для роутера.
 
 **Критерии готовности:**
 

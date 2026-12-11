@@ -105,6 +105,19 @@ Authorization: Bearer <token>
   Если переменные не заданы, приложение не стартует.
 - `test` — bootstrap администратора отключён.
 
+## Docker (локальный запуск фронта и бэка)
+
+```bash
+docker compose up --build
+```
+
+- UI и API: `http://localhost:8080`
+- Swagger: `http://localhost:8080/swagger-ui.html`
+- H2: данные в volume `receiptbook-data` (`/app/data`)
+
+В контейнере фронтенд собирается в статику и раздаётся Spring Boot.
+Это не Vite dev server с HMR; для разработки фронта используйте `npm run dev`.
+
 ## Эндпоинты
 
 | Метод | Путь | Доступ |
@@ -115,6 +128,7 @@ Authorization: Bearer <token>
 | PATCH | `/api/users/me` | авторизованный |
 | GET | `/api/categories` | все |
 | GET | `/api/tags?q=&limit=` | все |
+| GET | `/api/tags/{id}` | все |
 | POST | `/api/tags` | авторизованный |
 | GET | `/api/ingredients?q=&limit=` | все |
 | POST | `/api/ingredients` | авторизованный |
