@@ -5,10 +5,12 @@ import hexletstd.mypet.receiptbook.dto.book.BookDTO;
 import hexletstd.mypet.receiptbook.dto.book.BookPatchDTO;
 import hexletstd.mypet.receiptbook.model.Book;
 import hexletstd.mypet.receiptbook.model.Tag;
+import hexletstd.mypet.receiptbook.model.enums.BookVisibility;
 import hexletstd.mypet.receiptbook.repository.TagRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
@@ -60,6 +62,13 @@ public abstract class BookMapper {
 	@Mapping(target = "version", ignore = true)
 	@Mapping(target = "tags", source = "tagIds", qualifiedByName = "nullableIdsToTags")
 	public abstract void update(BookPatchDTO dto, @MappingTarget Book book);
+
+	@AfterMapping
+	protected void defaultVisibility(@MappingTarget Book book) {
+		if (book.getVisibility() == null) {
+			book.setVisibility(BookVisibility.PRIVATE);
+		}
+	}
 
 	@Named("idsToTags")
 	protected List<Tag> idsToTags(Set<Long> ids) {

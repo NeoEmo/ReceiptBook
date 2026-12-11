@@ -11,6 +11,8 @@ import hexletstd.mypet.receiptbook.model.Recipe;
 import hexletstd.mypet.receiptbook.model.RecipeIngredient;
 import hexletstd.mypet.receiptbook.model.Step;
 import hexletstd.mypet.receiptbook.model.Tag;
+import hexletstd.mypet.receiptbook.model.enums.Cuisine;
+import hexletstd.mypet.receiptbook.model.enums.Difficulty;
 import hexletstd.mypet.receiptbook.repository.TagRepository;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,7 +58,6 @@ public abstract class RecipeMapper {
 	@Mapping(target = "version", ignore = true)
 	@Mapping(target = "rating", ignore = true)
 	@Mapping(target = "category", source = "categoryId")
-	@Mapping(target = "book", source = "bookId")
 	@Mapping(target = "tags", source = "tagIds", qualifiedByName = "idsToTags")
 	@Mapping(target = "steps", source = "steps", qualifiedByName = "stepsToEntityList")
 	@Mapping(
@@ -84,6 +85,25 @@ public abstract class RecipeMapper {
 	protected void afterToEntity(RecipeCreateDTO dto, @MappingTarget Recipe recipe) {
 		linkSteps(recipe);
 		linkIngredients(recipe);
+	}
+
+	@AfterMapping
+	protected void defaultEnums(@MappingTarget Recipe recipe) {
+		if (recipe.getDifficulty() == null) {
+			recipe.setDifficulty(Difficulty.UNKNOWN);
+		}
+		if (recipe.getCuisine() == null) {
+			recipe.setCuisine(Cuisine.UNKNOWN);
+		}
+		if (recipe.getTags() == null) {
+			recipe.setTags(new ArrayList<>());
+		}
+		if (recipe.getSteps() == null) {
+			recipe.setSteps(new ArrayList<>());
+		}
+		if (recipe.getRecipeIngredients() == null) {
+			recipe.setRecipeIngredients(new ArrayList<>());
+		}
 	}
 
 	@AfterMapping
@@ -153,7 +173,7 @@ public abstract class RecipeMapper {
 
 	private void linkSteps(Recipe recipe) {
 		if (recipe.getSteps() == null) {
-			return;
+			recipe.setSteps(new ArrayList<>());
 		}
 		for (int i = 0; i < recipe.getSteps().size(); i++) {
 			Step step = recipe.getSteps().get(i);
@@ -164,7 +184,7 @@ public abstract class RecipeMapper {
 
 	private void linkIngredients(Recipe recipe) {
 		if (recipe.getRecipeIngredients() == null) {
-			return;
+			recipe.setRecipeIngredients(new ArrayList<>());
 		}
 		for (RecipeIngredient ingredient : recipe.getRecipeIngredients()) {
 			ingredient.setRecipe(recipe);
