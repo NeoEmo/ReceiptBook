@@ -33,13 +33,13 @@ public class BookController {
 	}
 
 	@GetMapping
-	public PageDTO<BookDTO> findAll(@ModelAttribute BookParamsDTO params) {
-		return bookService.findAll(params, currentUser.getOrNull());
+	public ResponseEntity<PageDTO<BookDTO>> findAll(@ModelAttribute BookParamsDTO params) {
+		return ResponseEntity.ok(bookService.findAll(params, currentUser.getOrNull()));
 	}
 
 	@GetMapping("/{id}")
-	public BookDTO findById(@PathVariable Long id) {
-		return bookService.findById(id, currentUser.getOrNull());
+	public ResponseEntity<BookDTO> findById(@PathVariable Long id) {
+		return ResponseEntity.ok(bookService.findById(id, currentUser.getOrNull()));
 	}
 
 	@PostMapping
@@ -55,8 +55,8 @@ public class BookController {
 	}
 
 	@PatchMapping("/{id}")
-	public BookDTO update(@PathVariable Long id, @Valid @RequestBody BookPatchDTO dto) {
-		return bookService.update(id, dto, currentUser.require());
+	public ResponseEntity<BookDTO> update(@PathVariable Long id, @Valid @RequestBody BookPatchDTO dto) {
+		return ResponseEntity.ok(bookService.update(id, dto, currentUser.require()));
 	}
 
 	@DeleteMapping("/{id}")

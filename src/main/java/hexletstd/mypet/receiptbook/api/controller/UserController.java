@@ -41,13 +41,13 @@ public class UserController {
 	}
 
 	@GetMapping("/me")
-	public UserDTO me() {
-		return userService.getProfile(currentUser.require());
+	public ResponseEntity<UserDTO> me() {
+		return ResponseEntity.ok(userService.getProfile(currentUser.require()));
 	}
 
 	@PatchMapping("/me")
-	public UserDTO updateMe(@Valid @RequestBody UserPatchDTO dto) {
+	public ResponseEntity<UserDTO> updateMe(@Valid @RequestBody UserPatchDTO dto) {
 		User user = currentUser.require();
-		return userService.update(user.getId(), dto, user);
+		return ResponseEntity.ok(userService.update(user.getId(), dto, user));
 	}
 }

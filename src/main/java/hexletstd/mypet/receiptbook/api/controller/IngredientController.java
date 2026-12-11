@@ -25,11 +25,11 @@ public class IngredientController {
 	}
 
 	@GetMapping
-	public List<IngredientDTO> search(
+	public ResponseEntity<List<IngredientDTO>> search(
 			@RequestParam(defaultValue = "") String q,
 			@RequestParam(defaultValue = "20") int limit
 	) {
-		return ingredientService.search(q, limit);
+		return ResponseEntity.ok(ingredientService.search(q, limit));
 	}
 
 	@PostMapping

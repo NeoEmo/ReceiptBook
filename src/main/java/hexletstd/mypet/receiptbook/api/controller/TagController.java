@@ -26,11 +26,11 @@ public class TagController {
 	}
 
 	@GetMapping
-	public List<TagDTO> search(
+	public ResponseEntity<List<TagDTO>> search(
 			@RequestParam(defaultValue = "") String q,
 			@RequestParam(defaultValue = "20") int limit
 	) {
-		return tagService.search(q, limit);
+		return ResponseEntity.ok(tagService.search(q, limit));
 	}
 
 	/**
@@ -40,8 +40,8 @@ public class TagController {
 	 * @return DTO тега
 	 */
 	@GetMapping("/{id}")
-	public TagDTO findById(@PathVariable Long id) {
-		return tagService.findById(id);
+	public ResponseEntity<TagDTO> findById(@PathVariable Long id) {
+		return ResponseEntity.ok(tagService.findById(id));
 	}
 
 	@PostMapping

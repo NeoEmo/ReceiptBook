@@ -33,13 +33,13 @@ public class RecipeController {
 	}
 
 	@GetMapping
-	public PageDTO<RecipeDTO> findAll(@ModelAttribute RecipeParamsDTO params) {
-		return recipeService.findAll(params, currentUser.getOrNull());
+	public ResponseEntity<PageDTO<RecipeDTO>> findAll(@ModelAttribute RecipeParamsDTO params) {
+		return ResponseEntity.ok(recipeService.findAll(params, currentUser.getOrNull()));
 	}
 
 	@GetMapping("/{id}")
-	public RecipeDTO findById(@PathVariable Long id) {
-		return recipeService.findById(id, currentUser.getOrNull());
+	public ResponseEntity<RecipeDTO> findById(@PathVariable Long id) {
+		return ResponseEntity.ok(recipeService.findById(id, currentUser.getOrNull()));
 	}
 
 	@PostMapping
@@ -55,8 +55,8 @@ public class RecipeController {
 	}
 
 	@PatchMapping("/{id}")
-	public RecipeDTO update(@PathVariable Long id, @Valid @RequestBody RecipePatchDTO dto) {
-		return recipeService.update(id, dto, currentUser.require());
+	public ResponseEntity<RecipeDTO> update(@PathVariable Long id, @Valid @RequestBody RecipePatchDTO dto) {
+		return ResponseEntity.ok(recipeService.update(id, dto, currentUser.require()));
 	}
 
 	@DeleteMapping("/{id}")
