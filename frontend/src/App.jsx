@@ -2,12 +2,14 @@ import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import ProtectedRoute from './components/ProtectedRoute'
 import { selectAuthStatus } from './features/auth/authSlice'
 import { bootstrapSession } from './features/auth/thunks'
 import BookPage from './pages/BookPage'
 import BooksPage from './pages/BooksPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
+import ProfilePage from './pages/ProfilePage'
 import RecipePage from './pages/RecipePage'
 import RegisterPage from './pages/RegisterPage'
 import TagPage from './pages/TagPage'
@@ -32,6 +34,9 @@ export default function App() {
         <Route path="tags/:tagId" element={<TagPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="profile" element={<ProfilePage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
