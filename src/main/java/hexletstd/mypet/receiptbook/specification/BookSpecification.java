@@ -13,8 +13,21 @@ import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
+/**
+ * Спецификации для фильтрации списка книг.
+ * <p>
+ * Учитывает видимость книг для текущего пользователя, поиск по названию и описанию,
+ * фильтр по автору и тегу. Для администратора фильтр видимости не применяется.
+ */
 @Component
 public class BookSpecification {
+	/**
+	 * Собирает спецификацию из параметров запроса и текущего пользователя.
+	 *
+	 * @param params параметры фильтрации и поиска
+	 * @param currentUser текущий пользователь или {@code null} для гостя
+	 * @return спецификация для {@link org.springframework.data.jpa.repository.JpaSpecificationExecutor}
+	 */
 	public Specification<Book> build(BookParamsDTO params, User currentUser) {
 		return withVisibility(currentUser)
 			.and(withQuery(params.getQ()))
@@ -22,6 +35,10 @@ public class BookSpecification {
 		 .and(withTagId(params.getTagId()));
 	}
 
+	/**
+	 * Ограничивает выборку книгами, доступными текущему пользователю:
+	 * публичные книги видны всем, приватные — только автору и администратору.
+	 */
 	private Specification<Book> withVisibility(User currentUser) {
 		return (root, query, cb) -> {
 			if (currentUser != null && currentUser.getRole() == Role.ADMIN) {
@@ -37,6 +54,9 @@ public class BookSpecification {
 		};
 	}
 
+	/**
+	 * Добавляет поиск по названию и описанию без учёта регистра.
+	 */
 	private Specification<Book> withQuery(String q) {
 		return (root, query, cb) -> {
 			if (q == null || q.isBlank()) {
@@ -51,12 +71,18 @@ public class BookSpecification {
 		};
 	}
 
+	/**
+	 * Фильтрует книги по идентификатору автора.
+	 */
 	private Specification<Book> withAuthorId(Long authorId) {
 		return (root, query, cb) -> authorId == null
 				? cb.conjunction()
 				: cb.equal(root.get("author").get("id"), authorId);
 	}
 
+	/**
+	 * Фильтрует книги по тегу через join и убирает дубликаты из выборки.
+	 */
 	private Specification<Book> withTagId(Long tagId) {
 		return (root, query, cb) -> {
 			if (tagId == null) {
