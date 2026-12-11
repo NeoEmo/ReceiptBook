@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { getApiErrorMessage } from './errors'
+
+describe('getApiErrorMessage', () => {
+  it('возвращает пустую строку без ошибки', () => {
+    expect(getApiErrorMessage(null)).toBe('')
+  })
+
+  it('объясняет недоступность сервера', () => {
+    expect(getApiErrorMessage({ status: 'FETCH_ERROR' })).toContain('Сервер недоступен')
+  })
+
+  it('переводит известные сообщения сервера', () => {
+    expect(
+      getApiErrorMessage({ status: 403, data: { message: 'Current password is incorrect' } }),
+    ).toBe('Текущий пароль неверен')
+  })
+
+  it('переводит динамические сообщения про ненайденную запись', () => {
+    expect(getApiErrorMessage({ status: 404, data: { message: 'Book with id 5 not found' } })).toBe(
+      'Книга не найдена',
+    )
+  })
+
+  it('разбирает details, пришедшие строкой, и переводит поля', () => {
+    const message = getApiErrorMessage({
+      status: 400,
+      data: {
+        message: 'Invalid request data',
+        details: '[email: must be a well-formed email address, password: size must be between 8 and 72]',
+      },
+    })
+
+    expect(message).toBe('Email: некорректный email; Пароль: длина должна быть от 8 до 72 символов')
+  })
+
+  it('понимает details массивом', () => {
+    expect(
+      getApiErrorMessage({
+        status: 400,
+        data: { details: ['title: must not be blank'] },
+      }),
+    ).toBe('Название: не может быть пустым')
+  })
+
+  it('падает обратно на текст по статусу', () => {
+    expect(getApiErrorMessage({ status: 409, data: {} })).toContain('Конфликт данных')
+  })
+
+  it('неизвестное сообщение сервера показывает как есть', () => {
+    expect(getApiErrorMessage({ status: 400, data: { message: 'Something specific' } })).toBe(
+      'Something specific',
+    )
+  })
+})
