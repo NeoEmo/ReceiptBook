@@ -1,5 +1,6 @@
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useGetBooksQuery } from '../api/booksApi'
+import { useGetTagQuery } from '../api/dictionariesApi'
 import { useGetRecipesQuery } from '../api/recipesApi'
 import BooksTable from '../components/BooksTable'
 import EmptyState from '../components/EmptyState'
@@ -22,6 +23,9 @@ export default function TagPage() {
   const [searchParams] = useSearchParams()
   const title = searchParams.get('title')
   const activeTab = searchParams.get('tab') === 'recipes' ? 'recipes' : 'books'
+  const { data: tag, error: tagError, refetch: refetchTag } = useGetTagQuery(tagId)
+
+  const heading = tag?.title ? `#${tag.title}` : title ? `#${title}` : `Тег #${tagId}`
 
   const tabTo = (key) => {
     const next = new URLSearchParams(searchParams)
@@ -41,25 +45,40 @@ export default function TagPage() {
     return `/tags/${tagId}${query ? `?${query}` : ''}`
   }
 
+  if (tagError?.status === 404) {
+    return (
+      <div className="card">
+        <EmptyState
+          title="Тег не найден"
+          description="Возможно, ссылка устарела или тег был удалён."
+        />
+      </div>
+    )
+  }
+
   return (
     <div>
       <div className="mb-4">
         <p className="text-sm text-slate-500 dark:text-slate-400">Тег</p>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
-          {title ? `#${title}` : `Тег #${tagId}`}
-        </h1>
+        <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">{heading}</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Книги и рецепты, отмеченные этим тегом.</p>
       </div>
 
-      <div className="mb-4">
-        <TabNav
-          label="Что показать"
-          activeKey={activeTab}
-          items={TABS.map((tab) => ({ ...tab, to: tabTo(tab.key) }))}
-        />
-      </div>
+      {tagError ? <ErrorBanner error={tagError} onRetry={refetchTag} /> : null}
 
-      {activeTab === 'books' ? <TagBooksTab tagId={tagId} /> : <TagRecipesTab tagId={tagId} />}
+      {!tagError ? (
+        <>
+          <div className="mb-4">
+            <TabNav
+              label="Что показать"
+              activeKey={activeTab}
+              items={TABS.map((tab) => ({ ...tab, to: tabTo(tab.key) }))}
+            />
+          </div>
+
+          {activeTab === 'books' ? <TagBooksTab tagId={tagId} /> : <TagRecipesTab tagId={tagId} />}
+        </>
+      ) : null}
     </div>
   )
 }

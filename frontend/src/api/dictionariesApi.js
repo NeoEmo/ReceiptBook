@@ -13,6 +13,10 @@ export const dictionariesApi = baseApi.injectEndpoints({
       }),
       providesTags: ['Tag'],
     }),
+    getTag: build.query({
+      query: (id) => `/tags/${id}`,
+      providesTags: (result, error, id) => [{ type: 'Tag', id }],
+    }),
     searchIngredients: build.query({
       query: ({ q = '', limit = 20 } = {}) => ({
         url: '/ingredients',
@@ -26,5 +30,6 @@ export const dictionariesApi = baseApi.injectEndpoints({
 export const {
   useGetCategoriesQuery,
   useSearchTagsQuery,
+  useGetTagQuery,
   useSearchIngredientsQuery,
 } = dictionariesApi

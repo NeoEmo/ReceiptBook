@@ -1,11 +1,7 @@
 export function tagPath(tag, tab = 'books') {
   const params = new URLSearchParams()
 
-  if (tag?.title) {
-    params.set('title', tag.title)
-  }
-
-  if (tab) {
+  if (tab && tab !== 'books') {
     params.set('tab', tab)
   }
 
