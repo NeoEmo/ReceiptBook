@@ -1,6 +1,7 @@
 package hexletstd.mypet.receiptbook.dto.recipe;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import hexletstd.mypet.receiptbook.dto.category.CategoryDTO;
 import hexletstd.mypet.receiptbook.dto.tag.TagDTO;
 import hexletstd.mypet.receiptbook.model.enums.Cuisine;
@@ -12,6 +13,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class RecipeDTO {
 	private Long id;
 	private String title;
@@ -19,8 +21,8 @@ public class RecipeDTO {
 	private CategoryDTO category;
 	private Difficulty difficulty;
 	private Cuisine cuisine;
-	private int portions;
-	private int calories;
+	private Integer portions;
+	private Integer calories;
 	private int time;
 	private String sources;
 	private Long bookId;

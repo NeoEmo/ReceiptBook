@@ -17,11 +17,11 @@ import lombok.Setter;
 public class RecipeCreateDTO {
 	@NotBlank private String title;
 	private String description;
-	@NotNull private Long categoryId;
-	@NotNull private Difficulty difficulty;
+	private Long categoryId;
+	private Difficulty difficulty;
 	private Cuisine cuisine;
-	@NotNull @Min(1) private Integer portions;
-	@NotNull @PositiveOrZero private Integer calories;
+	@Min(1) private Integer portions;
+	@PositiveOrZero private Integer calories;
 	@NotNull @Min(1) private Integer time;
 	private String sources;
 	@NotNull private Long bookId;

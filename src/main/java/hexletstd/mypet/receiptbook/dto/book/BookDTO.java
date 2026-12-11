@@ -1,6 +1,7 @@
 package hexletstd.mypet.receiptbook.dto.book;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import hexletstd.mypet.receiptbook.dto.tag.TagDTO;
 import hexletstd.mypet.receiptbook.model.enums.BookVisibility;
 import java.time.LocalDateTime;
@@ -10,6 +11,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class BookDTO {
 	private Long id;
 	private String title;
