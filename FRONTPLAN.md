@@ -206,6 +206,8 @@ frontend/
   смена credentials отзывает все refresh-токены.
 - ✅ 400 вместо 500 на невалидные `sort`/`page`/`id`.
 - ✅ `GET /api/tags/{id}` — название тега по id, неизвестный id → 404.
+- ⬜ Вход через Google: `GET /api/auth/providers` + `POST /api/auth/google` (см. `BACKENDNEED.md`).
+  Фронтовая кнопка готова и включается автоматически, когда эндпоинты появятся.
 
 ## 7. Риски и открытые вопросы
 
