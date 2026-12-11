@@ -6,7 +6,8 @@ WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
-RUN npm run build
+RUN npm run build \
+    && npm test
 
 # 2. Сборка backend + встраивание собранного фронтенда в static
 FROM eclipse-temurin:25-jdk AS backend
