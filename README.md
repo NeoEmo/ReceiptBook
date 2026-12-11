@@ -47,6 +47,7 @@ Vite открывает `http://localhost:5173` и проксирует `/api` �
 Backend при этом должен быть запущен отдельно (`.\gradlew.bat bootRun`).
 
 Сборка: `npm run build` (результат в `frontend/dist/`).
+Тесты: `npm test` (Vitest, unit-тесты на слайсы и утилиты).
 
 Сессия: access-токен живёт в памяти вкладки, refresh-cookie ставит backend, поэтому F5
 не разлогинивает — при старте фронт обновляет сессию через `POST /api/auth/refresh`.

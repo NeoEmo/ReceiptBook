@@ -10,19 +10,18 @@
 
 > Обновляется вручную после каждого этапа. Этап закрыт, когда все пункты ✅ и выполнены критерии готовности.
 
-**Текущая точка:** этап 1 закрыт, входим в этап 2 (аутентификация). После ревью UI добавлены кликабельные теги,
-GitHub-подобная страница книги и тёмная тема. Бэкенд добавил refresh-токены в HttpOnly-cookie, поэтому сессия
-теперь переживает F5 — этап 2 делаем уже по новой схеме.
+**Текущая точка:** этапы 0–2 закрыты. Реализованы вход, регистрация, восстановление сессии по refresh-cookie,
+профиль и защищённые маршруты; следующим идёт этап 3 (CRUD книг и рецептов).
 
 | Этап | Статус | Прогресс | Основные блокеры |
 |---|---|---|---|
 | 0. Каркас | ✅ готов | `██████████` 100% | — |
 | 1. Просмотр | ✅ готов | `██████████` 100% | — |
-| 2. Аутентификация | ⬜ не начат | `░░░░░░░░░░` 0% | — |
+| 2. Аутентификация | ✅ готов | `██████████` 100% | — |
 | 3. CRUD книг и рецептов | ⬜ не начат | `░░░░░░░░░░` 0% | — |
 | 4. Полировка и упаковка | ⬜ не начат | `░░░░░░░░░░` 0% | — |
 
-**Ближайший шаг:** этап 2 — `authSlice`, `authApi`, формы входа и регистрации, `ProtectedRoute`, профиль.
+**Ближайший шаг:** этап 3 — формы книги и рецепта, `TagPicker`/`IngredientPicker`, права владельца.
 
 ## 1. Цель и рамки
 
@@ -70,9 +69,9 @@ frontend/
 ├─ src/
 │  ├─ app/            # store.js, hooks.js
 │  ├─ api/            # baseApi.js, booksApi.js, recipesApi.js, authApi.js, dictionariesApi.js
-│  ├─ features/       # auth/ (authSlice, ProtectedRoute), theme/ (themeSlice, ThemeToggle)
-│  ├─ components/     # Layout, Pagination, ErrorBanner, TagPicker, ...
-│  ├─ pages/          # BooksPage, BookPage, RecipePage, LoginPage, ...
+│  ├─ features/       # auth/ (authSlice, session, thunks), theme/ (themeSlice, ThemeToggle)
+│  ├─ components/     # Layout, ProtectedRoute, FormField, Pagination, ErrorBanner, TagPicker, ...
+│  ├─ pages/          # BooksPage, BookPage, RecipePage, LoginPage, RegisterPage, ProfilePage, ...
 │  ├─ utils/          # formatDate, labels, errors
 │  └─ App.jsx, main.jsx, index.css
 ├─ index.html
@@ -124,15 +123,17 @@ frontend/
 
 ### Этап 2. Аутентификация
 
-- ⬜ `authSlice`: access-токен и `user` в памяти, статус сессии `unknown / anonymous / authenticated`.
-- ⬜ `authApi`: `login`, `logout`, `refresh`, `GET /api/users/me`, `PATCH /api/users/me`.
-- ⬜ `baseApi`: `credentials: 'include'` и single-flight refresh на 401 с повтором запроса.
-- ⬜ Bootstrap сессии: один `POST /api/auth/refresh` при старте (защита от двойного вызова в StrictMode).
-- ⬜ Формы входа и регистрации, валидация, сообщения об ошибках; после регистрации — автологин.
-- ⬜ `ProtectedRoute` и редирект на `/login` с возвратом на исходную страницу (`from`).
-- ⬜ Шапка: имя пользователя, вход/выход; плейсхолдер, пока статус сессии `unknown`.
-- ⬜ Профиль: `fullName`; `email`/`password` — только вместе с `currentPassword`.
+- ✅ `authSlice`: access-токен и `user` в памяти, статус сессии `unknown / anonymous / authenticated`.
+- ✅ `authApi`: `login`, `logout`, `refresh`, `GET /api/users/me`, `PATCH /api/users/me`.
+- ✅ `baseApi`: `credentials: 'include'` и single-flight refresh на 401 с повтором запроса.
+- ✅ Bootstrap сессии: один `POST /api/auth/refresh` при старте (защита от двойного вызова в StrictMode
+  и от гонки между вкладками через `navigator.locks`).
+- ✅ Формы входа и регистрации, валидация, сообщения об ошибках; после регистрации — автологин.
+- ✅ `ProtectedRoute` и редирект на `/login` с возвратом на исходную страницу (`from`).
+- ✅ Шапка: имя пользователя, вход/выход; плейсхолдер, пока статус сессии `unknown`.
+- ✅ Профиль: `fullName`; `email`/`password` — только вместе с `currentPassword`.
   После смены email/пароля бэкенд отзывает refresh-токены, поэтому просим войти заново.
+- ✅ Сообщения об ошибках сервера переведены на русский, включая `details` валидации.
 
 **Готово, когда:** вход и выход работают, сессия переживает F5, закрытые экраны недоступны без токена,
 истёкший access-токен обновляется незаметно, а неудачный refresh ведёт на логин.
@@ -190,10 +191,10 @@ frontend/
 - Только функциональные компоненты и хуки; без TypeScript и class-компонентов.
 - Запросы — только через RTK Query API-слайсы; в компонентах нет `fetch`.
 - Все подписи на русском; enum'ы не показываются «как есть».
-- Обрабатывать 400/401/403/404/409; текст ошибки — из `message`.
+- Обрабатывать 400/401/403/404/409; текст ошибки — из `message` через `getApiErrorMessage`.
 - Токен не логировать и не сохранять в `localStorage`/`sessionStorage`; refresh-cookie
   недоступна JS и не читается через `document.cookie`.
-- Один этап — один логичный коммит; перед коммитом `npm run build`.
+- Один этап — один логичный коммит; перед коммитом `npm run build` и `npm test`.
 - `frontend/node_modules/` и `frontend/dist/` — в `.gitignore`.
 
 ## 6. Потребности к бэкенду
@@ -208,9 +209,9 @@ frontend/
 
 ## 7. Риски и открытые вопросы
 
-- Refresh-токен один на сессию: две вкладки, одновременно обновляющие cookie, могут попасть
-  под reuse detection и разлогиниться. Для v1 принимаем; при необходимости добавим
-  `navigator.locks` или `BroadcastChannel` для общего refresh между вкладками.
+- Refresh-токен один на сессию: параллельные обновления из разных вкладок попадают под reuse detection.
+  Фронт сериализует refresh через `navigator.locks` (общий lock на origin) и single-flight в вкладке;
+  без поддержки locks остаётся риск разлогина при одновременном F5 в двух вкладках.
 - Access-токен живёт в памяти, поэтому после F5 нужен bootstrap через `POST /api/auth/refresh`;
   пока он идёт, шапка показывает плейсхолдер.
 - Тема и refresh-cookie — единственное, что переживает перезагрузку; всё остальное состояние в памяти.
@@ -226,5 +227,6 @@ frontend/
 2. ✅ Redux store, `baseApi`, роутер, Layout.
 3. ✅ Read-only экраны книг, книги, рецепта, страницы тега.
 4. ✅ Тег по id: `GET /api/tags/{id}` вместо `?title=`.
-5. Вход/регистрация, bootstrap refresh-сессии, `ProtectedRoute`, профиль.
-6. CRUD книг и рецептов.
+5. ✅ Вход/регистрация, bootstrap refresh-сессии, `ProtectedRoute`, профиль.
+6. ✅ Vitest: unit-тесты на `authSlice`, `tagPath`, `getApiErrorMessage`.
+7. CRUD книг и рецептов.
