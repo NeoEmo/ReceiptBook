@@ -6,7 +6,7 @@ services:
       - "8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: local
-      SPRING_DATASOURCE_URL: jdbc:h2:file:/app/data/receiptbook
+      SPRING_DATASOURCE_URL: jdbc:h2:file:/app/data/receiptbook;DB_CLOSE_ON_EXIT=FALSE
     volumes:
       - receiptbook-data:/app/data
     restart: unless-stopped

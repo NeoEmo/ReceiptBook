@@ -26,7 +26,7 @@ WORKDIR /app
 COPY --from=backend /app/app.jar ./app.jar
 COPY --from=backend /app/.secrets ./.secrets
 ENV SPRING_PROFILES_ACTIVE=local
-ENV SPRING_DATASOURCE_URL=jdbc:h2:file:/app/data/receiptbook
+ENV SPRING_DATASOURCE_URL=jdbc:h2:file:/app/data/receiptbook;DB_CLOSE_ON_EXIT=FALSE
 VOLUME ["/app/data"]
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
