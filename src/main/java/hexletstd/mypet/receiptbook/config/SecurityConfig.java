@@ -49,6 +49,14 @@ public class SecurityConfig {
 		 .authorizeHttpRequests(auth -> auth
 		 	.requestMatchers("/error", "/h2-console", "/h2-console/**")
 		  .permitAll()
+		  .requestMatchers(
+				  "/swagger-ui.html",
+				  "/swagger-ui/**",
+				  "/v3/api-docs/**",
+				  "/swagger-resources/**",
+				  "/webjars/**"
+		  )
+		  .permitAll()
 		  .requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login")
 		  .permitAll()
 		  .requestMatchers(HttpMethod.GET, "/api/categories", "/api/tags", "/api/ingredients")
