@@ -16,6 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Интеграционные тесты HTTP API ReceiptBook.
+ * <p>
+ * Проверяют регистрацию и логин, JWT-аутентификацию, CRUD книг и рецептов,
+ * видимость, права доступа и контракт обязательных/необязательных полей.
+ * Тесты выполняются на H2 в профиле {@code test} и откатываются после каждого метода.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -27,6 +34,10 @@ class ApiIntegrationTest {
 	@Autowired
 	private ObjectMapper objectMapper;
 
+	/**
+	 * Проверяет полный happy-path: регистрация, логин, создание книги и рецепта,
+	 * вложенные шаги/ингредиенты и чтение публичного контента.
+	 */
 	@Test
 	void registerLoginAndCreatePublicContent() throws Exception {
 		String email = uniqueEmail();
@@ -108,8 +119,12 @@ class ApiIntegrationTest {
 		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients[0].ingredientName").value("Соль"));
 	}
 
+	/**
+	 * Проверяет, что приватная книга скрыта от посторонних,
+	 * а запись в чужую публичную книгу запрещена.
+	 */
 	@Test
-	void privateBookIsHiddedAndForeignWriteIsForbidden() throws Exception {
+	void privateBookIsHiddenAndForeignWriteIsForbidden() throws Exception {
 		String ownerEmail = uniqueEmail();
 		register(ownerEmail);
 		String ownerToken = login(ownerEmail);
@@ -159,6 +174,228 @@ class ApiIntegrationTest {
 		 .andExpect(MockMvcResultMatchers.status().isUnauthorized());
 	}
 
+	/**
+	 * Проверяет, что книга с одним обязательным полем получает дефолтные значения:
+	 * видимость {@code PRIVATE}, пустые теги, нулевой счётчик рецептов.
+	 */
+	@Test
+	void bookWithOnlyRequiredFieldsUsesDefaults() throws Exception {
+		String email = uniqueEmail();
+		long userId = read(register(email)).get("id").asLong();
+		String token = login(email);
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/books")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"title\":\"Минимальная книга\"}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isCreated())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.visibility").value("PRIVATE"))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.authorId").value(userId))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.recipeCount").value(0))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.description").doesNotExist())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.tags").isEmpty())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.createdAt").isNotEmpty())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.updatedAt").isNotEmpty());
+	}
+
+	/**
+	 * Проверяет, что рецепт с обязательными полями получает {@code UNKNOWN}
+	 * для сложности/кухни, пустые коллекции и не содержит необязательных полей.
+	 */
+	@Test
+	void recipeWithOnlyRequiredFieldsUsesDefaults() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Минимальный рецепт");
+		long bookId = createBook(token, "Книга", "PUBLIC", tagId);
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"title": "Минимальный суп",
+					"time": 30,
+					"bookId": %d
+					}
+					"""
+		  	.formatted(bookId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isCreated())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.difficulty").value("UNKNOWN"))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.cuisine").value("UNKNOWN"))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.category").doesNotExist())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.description").doesNotExist())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.portions").doesNotExist())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.calories").doesNotExist())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.tags").isEmpty())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.steps").isEmpty())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients").isEmpty())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.createdAt").isNotEmpty())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.updatedAt").isNotEmpty());
+	}
+
+	/**
+	 * Проверяет семантику PATCH: отсутствующие поля не меняются,
+	 * а переданные {@code null}/пустые коллекции очищают значения.
+	 */
+	@Test
+	void patchKeepsAbsentFieldsAndClearsOptional() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Патч");
+		long ingredientId = createIngredient(token, "Сахар");
+		long categoryId = firstCategoryId();
+		long bookId = createBook(token, "Книга", "PUBLIC", tagId);
+
+		long recipeId =
+				read(createFullRecipe(token, bookId, categoryId, tagId, ingredientId)).get("id").asLong();
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/recipes/{id}", recipeId)
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"title\":\"Новый суп\"}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.title").value("Новый суп"))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.portions").value(2))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.calories").value(150))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.category.id").value(categoryId))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.steps.length()").value(1));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/recipes/{id}", recipeId)
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content(
+				  """
+					{
+					"portions": null,
+					"calories": null,
+					"categoryId": null,
+					"steps": [],
+					"ingredients": []
+					}
+					"""
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.portions").doesNotExist())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.calories").doesNotExist())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.category").doesNotExist())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.steps").isEmpty())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients").isEmpty());
+	}
+
+	/**
+	 * Проверяет, что некорректный рецепт отклоняется с кодом 400.
+	 */
+	@Test
+	void invalidRecipePayloadsReturn400() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Валидация");
+		long bookId = createBook(token, "Книга", "PUBLIC", tagId);
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"title\":\"\",\"time\":30,\"bookId\":" + bookId + "}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"title\":\"Суп\",\"bookId\":" + bookId + "}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"title\":\"Суп\",\"time\":30}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"title\":\"Суп\",\"time\":30,\"bookId\":" + bookId + ",\"portions\":-1}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+	}
+
+	/**
+	 * Проверяет, что {@code visibility: null} в PATCH отклоняется,
+	 * а отсутствие поля не меняет текущую видимость.
+	 */
+	@Test
+	void bookVisibilityCannotBeNullOnPatch() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Видимость");
+		long bookId = createBook(token, "Книга", "PRIVATE", tagId);
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/books/{id}", bookId)
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"visibility\":null}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/books/{id}", bookId)
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"description\":\"Новое описание\"}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.description").value("Новое описание"))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.visibility").value("PRIVATE"));
+	}
+
+	/**
+	 * Проверяет, что OpenAPI-документ доступен без авторизации.
+	 */
+	@Test
+	void openApiDocsAreAvailable() throws Exception {
+		mockMvc
+			.perform(MockMvcRequestBuilders.get("/v3/api-docs"))
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.openapi").exists());
+	}
+
+	/**
+	 * Регистрирует пользователя и проверяет базовый ответ регистрации.
+	 *
+	 * @param email email нового пользователя
+	 * @return результат запроса с телом {@code UserDTO}
+	 */
 	private MvcResult register(String email) throws Exception {
 		return mockMvc
 			.perform(MockMvcRequestBuilders
@@ -180,6 +417,12 @@ class ApiIntegrationTest {
 		 .andReturn();
 	}
 
+	/**
+	 * Выполняет логин и возвращает JWT из ответа.
+	 *
+	 * @param email email пользователя
+	 * @return access-токен
+	 */
 	private String login(String email) throws Exception {
 		MvcResult result = mockMvc
 			.perform(MockMvcRequestBuilders
@@ -200,6 +443,13 @@ class ApiIntegrationTest {
 		return read(result).get("token").asText();
 	}
 
+	/**
+	 * Создаёт тег и возвращает его идентификатор.
+	 *
+	 * @param token JWT авторизованного пользователя
+	 * @param title название тега
+	 * @return идентификатор тега
+	 */
 	private long createTag(String token, String title) throws Exception {
 		MvcResult result = mockMvc
 			.perform(MockMvcRequestBuilders
@@ -213,6 +463,13 @@ class ApiIntegrationTest {
 		return read(result).get("id").asLong();
 	}
 
+	/**
+	 * Создаёт ингредиент и возвращает его идентификатор.
+	 *
+	 * @param token JWT авторизованного пользователя
+	 * @param name название ингредиента
+	 * @return идентификатор ингредиента
+	 */
 	private long createIngredient(String token, String name) throws Exception {
 		MvcResult result = mockMvc
 			.perform(MockMvcRequestBuilders
@@ -226,6 +483,11 @@ class ApiIntegrationTest {
 		return read(result).get("id").asLong();
 	}
 
+	/**
+	 * Возвращает идентификатор первой категории из справочника.
+	 *
+	 * @return идентификатор категории
+	 */
 	private long firstCategoryId() throws Exception {
 		MvcResult result = mockMvc
 			.perform(MockMvcRequestBuilders.get("/api/categories"))
@@ -235,6 +497,15 @@ class ApiIntegrationTest {
 		return read(result).get(0).get("id").asLong();
 	}
 
+	/**
+	 * Создаёт книгу с тегом и возвращает её идентификатор.
+	 *
+	 * @param token JWT авторизованного пользователя
+	 * @param title название книги
+	 * @param visibility видимость книги
+	 * @param tagId идентификатор тега
+	 * @return идентификатор книги
+	 */
 	private long createBook(String token, String title, String visibility, long tagId) throws Exception {
 		MvcResult result = mockMvc
 			.perform(MockMvcRequestBuilders
@@ -256,10 +527,66 @@ class ApiIntegrationTest {
 		return read(result).get("id").asLong();
 	}
 
+	/**
+	 * Создаёт рецепт со всеми необязательными полями для проверки PATCH.
+	 *
+	 * @param token JWT авторизованного пользователя
+	 * @param bookId идентификатор книги
+	 * @param categoryId идентификатор категории
+	 * @param tagId идентификатор тега
+	 * @param ingredientId идентификатор ингредиента
+	 * @return результат запроса с телом {@code RecipeDTO}
+	 */
+	private MvcResult createFullRecipe(
+			String token,
+			long bookId,
+			long categoryId,
+			long tagId,
+			long ingredientId
+	) throws Exception {
+		return mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"title": "Суп",
+					"description": "Вкусный суп",
+					"categoryId": %d,
+					"difficulty": "EASY",
+					"cuisine": "RUSSIAN",
+					"portions": 2,
+					"calories": 150,
+					"time": 30,
+					"bookId": %d,
+					"tagIds": [%d],
+					"steps": [{"description": "Вскипятить воду"}],
+					"ingredients": [{"ingredientId": %d, "amount": 5.0, "unit": "GRAM"}]
+					}
+					"""
+		  	.formatted(categoryId, bookId, tagId, ingredientId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isCreated())
+		 .andReturn();
+	}
+
+	/**
+	 * Генерирует уникальный email для изоляции тестовых данных.
+	 *
+	 * @return уникальный email
+	 */
 	private String uniqueEmail() {
 		return "user-" + UUID.randomUUID() + "@example.com";
 	}
 
+	/**
+	 * Читает тело ответа MockMvc как JSON.
+	 *
+	 * @param result результат запроса
+	 * @return JSON-дерево ответа
+	 */
 	private JsonNode read(MvcResult result) throws Exception {
 		return objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
 	}
