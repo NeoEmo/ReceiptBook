@@ -73,10 +73,6 @@
     @apply block px-4 py-3 text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 dark:text-slate-200 dark:hover:bg-slate-800/50 dark:hover:text-slate-200;
   }
 
-  .list-line {
-    @apply flex items-baseline justify-between gap-4 px-4 py-2.5;
-  }
-
   .badge-link {
     @apply bg-sky-50 text-sky-700 hover:bg-sky-100 hover:text-sky-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25 dark:hover:text-sky-200;
   }

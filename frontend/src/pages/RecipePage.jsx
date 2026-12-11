@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useGetRecipeQuery } from '../api/recipesApi'
 import ErrorBanner from '../components/ErrorBanner'
@@ -87,22 +88,19 @@ export default function RecipePage() {
       <section className="mb-6">
         <h2 className="mb-3 text-xl font-semibold text-slate-900 dark:text-slate-100">Ингредиенты</h2>
         {recipe.ingredients?.length ? (
-          <div className="card">
-            <ul className="list">
+          <div className="card w-fit min-w-[14rem] max-w-full">
+            <dl className="grid grid-cols-[auto_auto] gap-x-8 gap-y-1.5 px-4 py-3">
               {recipe.ingredients.map((ingredient) => (
-                <li
-                  key={ingredient.id ?? `${ingredient.ingredientId}-${ingredient.amount}`}
-                  className="list-line"
-                >
-                  <span className="text-slate-700 dark:text-slate-200">
+                <Fragment key={ingredient.id ?? `${ingredient.ingredientId}-${ingredient.amount}`}>
+                  <dt className="break-words text-slate-700 dark:text-slate-200">
                     {ingredient.ingredientName || '—'}
-                  </span>
-                  <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">
+                  </dt>
+                  <dd className="whitespace-nowrap text-sm tabular-nums text-slate-500 dark:text-slate-400">
                     {ingredientAmount(ingredient)}
-                  </span>
-                </li>
+                  </dd>
+                </Fragment>
               ))}
-            </ul>
+            </dl>
           </div>
         ) : (
           <p className="text-sm text-slate-500 dark:text-slate-400">Ингредиенты не указаны.</p>
