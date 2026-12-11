@@ -27,6 +27,8 @@ Backend для книг рецептов: пользователи создаю�
 По умолчанию активен профиль `local`:
 
 - API: `http://localhost:8080`
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 - H2 Console: `http://localhost:8080/h2-console`
 - JDBC URL: `jdbc:h2:file:<user.home>/.receiptbook/db/receiptbook;AUTO_SERVER=TRUE`
 
@@ -46,9 +48,14 @@ JDBC_DATABASE_USERNAME
 JDBC_DATABASE_PASSWORD
 JWT_PRIVATE_KEY_PATH   # например, /app/.secrets/jwt_private_key
 JWT_PUBLIC_KEY_PATH    # например, /app/.secrets/jwt_public_key
+APP_ADMIN_EMAIL        # обязателен для web
+APP_ADMIN_PASSWORD     # обязателен для web
 ```
 
 Запуск: `.\gradlew.bat bootRun --args="--spring.profiles.active=web"`.
+
+В профиле `web` `APP_ADMIN_EMAIL` и `APP_ADMIN_PASSWORD` обязательны: без них
+приложение завершит запуск с понятным сообщением.
 
 ## Аутентификация
 
@@ -73,6 +80,14 @@ curl -X POST http://localhost:8080/api/auth/login \
 ```text
 Authorization: Bearer <token>
 ```
+
+## Администратор
+
+- `local` — при первом запуске создаётся `admin@admin.com` / `admin`.
+  Это удобно для разработки, но небезопасно для production.
+- `web` — администратор создаётся из `APP_ADMIN_EMAIL` / `APP_ADMIN_PASSWORD`.
+  Если переменные не заданы, приложение не стартует.
+- `test` — bootstrap администратора отключён.
 
 ## Эндпоинты
 
@@ -100,6 +115,18 @@ Authorization: Bearer <token>
 
 Списки возвращаются в `PageDTO`: `items`, `page`, `size`, `total`, `totalPages`.
 
+## Swagger
+
+Swagger UI: `http://localhost:8080/swagger-ui.html`.
+
+В UI нажмите `Authorize` и передайте JWT из `POST /api/auth/login` в формате:
+
+```text
+Bearer <token>
+```
+
+OpenAPI JSON: `http://localhost:8080/v3/api-docs`.
+
 ## Видимость и права
 
 - `PRIVATE` — книга видна только автору и администратору.
@@ -108,13 +135,41 @@ Authorization: Bearer <token>
 - Чужая приватная книга отвечает `404`, чтобы не раскрывать её существование.
 - Запись в публичную чужую книгу отвечает `403`.
 
+## Популярные ошибки
+
+### `web` не стартует: не заданы `APP_ADMIN_EMAIL` / `APP_ADMIN_PASSWORD`
+
+Симптом:
+
+```text
+IllegalStateException: Для профиля web обязательны APP_ADMIN_EMAIL и APP_ADMIN_PASSWORD.
+```
+
+Причина: профиль `web` требует явных учётных данных администратора.
+В `local` есть дефолтный `admin@admin.com` / `admin`, в `web` дефолта нет —
+это защита от появления стандартной админки в интернете.
+
+Решение:
+
+```bash
+APP_ADMIN_EMAIL=admin@example.com
+APP_ADMIN_PASSWORD=<strong-password>
+.\gradlew.bat bootRun --args="--spring.profiles.active=web"
+```
+
+### `web` не стартует: не заданы JWT-ключи
+
+Проверьте `JWT_PRIVATE_KEY_PATH` и `JWT_PUBLIC_KEY_PATH` — файлы должны существовать
+и быть доступны процессу приложения. Для локального запуска ключи создаёт
+`generateJwtKeys` в `.secrets/`.
+
 ## Тесты
 
 ```bash
 # Интеграционный тест API на H2 (без Docker)
 .\gradlew.bat test --tests "hexletstd.mypet.receiptbook.api.ApiIntegrationTest"
 
-# Все тесты (тест контекста использует Testcontainers и требует Docker)
+# Все тесты на H2 (без Docker)
 .\gradlew.bat test
 ```
 
@@ -126,5 +181,5 @@ Authorization: Bearer <token>
 - Flyway-миграции;
 - refresh-токены и отзыв сессий;
 - админ-панель;
-- OpenAPI/Swagger;
+- оптимизация N+1 при загрузке книг/рецептов;
 - отзывы, рейтинги, иконки и комментарии.

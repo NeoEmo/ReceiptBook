@@ -9,12 +9,12 @@
 
 > Обновляется вручную после каждого этапа. Процент — приблизительный: выполненные пункты / все пункты этапа, где 🟡 считается за 0.5. Этап закрыт, когда все пункты ✅ и выполнены критерии готовности.
 
-**Текущая точка:** завершаем этап 1 и входим в этап 2 (стабилизация).
+**Текущая точка:** этап 1 закрыт, входим в этап 2 (стабилизация).
 
 | Этап | Статус | Прогресс | Основные блокеры |
 |---|---|---|---|
 | 0. Базовая линия | ✅ готов | `██████████` 100% | — |
-| 1. Рабочий прототип | 🟡 почти готов | `█████████░` ~90% | тест timestamps, первый админ, OpenAPI, тесты |
+| 1. Рабочий прототип | ✅ готов | `██████████` 100% | — |
 | 2. Стабилизация | 🟡 начат | `█░░░░░░░░░` ~10% | P0-фиксы из ревью, Flyway, приведение контракта полей в код |
 | 3. Коллаборация v1 | ⬜ не начат | `░░░░░░░░░░` 0% | — |
 | 4. Безопасность и аккаунты | ⬜ не начат | `░░░░░░░░░░` 0% | — |
@@ -68,16 +68,16 @@
 
 ### 2.2. Известные долги и пробелы
 
-- ✅ **JPA Auditing включён** (`@EnableJpaAuditing`); осталось проверить timestamps тестом.
+- ✅ **JPA Auditing включён** (`@EnableJpaAuditing`) и проверен тестом timestamps.
 - ⬜ **Flyway не подключён**: профиль `web` работает на `ddl-auto: update`.
 - ✅ **Пакет `hexletstd.mypet.receiptbook`** приведён к Java-конвенциям.
-- 🟡 **`docs/model-relations.md` устарел** и не закоммичен.
-- ⬜ **Первый `ADMIN`** не создаётся автоматически; роль меняется вручную в БД.
-- ⬜ **OpenAPI/Swagger** не подключён.
+- ✅ **`docs/model-relations.md`** обновлён и закоммичен.
+- ✅ **Первый `ADMIN`** создаётся автоматически: `local` — дефолт, `web` — env.
+- ✅ **OpenAPI/Swagger** подключён.
 - ⬜ **Refresh-токены и отзыв сессий** не реализованы.
 - ⬜ **Со-авторы, предложения изменений, форки** не реализованы.
 - 🟡 **`recipeCount`** в списке книг считается N+1 запросами; для прототипа допустимо.
-- 🟡 **Testcontainers** использует `postgres:latest`; версию нужно зафиксировать.
+- ✅ **Testcontainers** использует `postgres:17-alpine`.
 - 🟡 **H2 shutdown warning** при остановке приложения — безобидный, но лучше убрать.
 - 🟡 **Security warning** про `AuthenticationProvider`; логин работает, но конфигурацию можно упростить.
 - 🟡 **Изменения застейджены, но не закоммичены**; `docs/` не застейджен.
@@ -85,11 +85,11 @@
 - ⬜ **Некорректные path/query параметры** (`/api/books/abc`, `?page=abc`) дают 500; нужны обработчики 400.
 - ⬜ **`BookService` молча теряет несуществующие `tagIds`**; нужна единая строгая политика с `RecipeService`.
 - ⬜ **Смена email/пароля без текущего пароля** — security gap.
-- 🟡 **`ReceiptBookApplicationTests`** использует `local`-профиль и файловую H2; нужен `@ActiveProfiles("test")`.
+- ✅ **`ReceiptBookApplicationTests`** переведён на `@ActiveProfiles("test")`.
 - ⬜ **`MAX_LIMIT` → `MAX_SEARCH_LIMIT`**, `safeLimit` вынести в `SearchLimits`, `Math.clamp` в Tag/Ingredient.
-- 🟡 **Контракт полей Book/Recipe** зафиксирован в 3.7; код ещё не приведён:
+- ✅ **Контракт полей Book/Recipe** зафиксирован в 3.7 и приведён в код:
   - `description` и `steps` — необязательны (гибкость: можно писать шаги в `description`);
-  - `portions`/`calories` — `Integer`, если необязательны;
+  - `portions`/`calories` — `Integer`;
   - `difficulty`/`cuisine` — `UNKNOWN` по умолчанию; `category` — nullable, `null` = «Не указано».
 - 🟡 **Email-стратегия** выбрана (вариант C), но не реализована: нормализация + DB-level case-insensitive unique index.
 - ✅ **`Category` — решено оставить сущностью**; админ-CRUD категорий — этап 4. Enum отклонён для текущего roadmap.
@@ -289,13 +289,14 @@
 - ✅ `Recipe.@Version`, обязательная книга.
 - ✅ Уникальные ограничения email/тегов/ингредиентов/категорий.
 - ✅ `@EnableJpaAuditing` добавлен.
-- ⬜ Проверить `createdAt`/`updatedAt` тестом.
+- ✅ Проверить `createdAt`/`updatedAt` тестом.
 
 **1.2. DTO**
 
 - ✅ 23 DTO по согласованной схеме.
 - ✅ `PageDTO`, `TokenDTO`.
 - ✅ DTO без JavaDoc.
+- ✅ Необязательные поля Book/Recipe, `Integer` для `portions`/`calories`, `@JsonInclude(NON_NULL)`.
 
 **1.3. Мапперы**
 
@@ -303,6 +304,7 @@
 - ✅ Абстрактные классы для `Book`/`Recipe`.
 - ✅ `@Mapping` для вложенных сущностей, коллекций и `JsonNullable`.
 - ✅ `lombok-mapstruct-binding`.
+- ✅ Дефолты `UNKNOWN`/`PRIVATE`, пустые коллекции и PATCH-семантика.
 
 **1.4. Репозитории и спецификации**
 
@@ -310,7 +312,8 @@
 - ✅ Поиск по email/title/name.
 - ✅ `countByBookId`.
 - ✅ `BookSpecification`, `RecipeSpecification`.
-- 🟡 Оптимизация `recipeCount` (N+1).
+- ✅ JavaDoc к спецификациям и `PageableUtils`.
+- 🟡 Оптимизация `recipeCount` (N+1) — перенесено в этап 2.
 
 **1.5. Сервисы**
 
@@ -341,15 +344,15 @@
 - ✅ H2 file локально.
 - ✅ `generateJwtKeys`.
 - ✅ Инициализатор категорий.
-- ⬜ Первый администратор.
-- ⬜ OpenAPI/Swagger.
+- ✅ Первый администратор: `local` — дефолт, `web` — env с fail-fast.
+- ✅ OpenAPI/Swagger.
 
 **1.9. Тесты и документация**
 
 - ✅ `ApiIntegrationTest` на H2.
 - ✅ README.
-- ⬜ Тесты на PATCH-семантику, конфликты, валидацию, сортировку.
-- ⬜ Актуализация `docs/model-relations.md`.
+- ✅ Тесты на PATCH-семантику, валидацию, timestamps и дефолты полей.
+- ✅ Актуализация `docs/model-relations.md`.
 
 **Критерии готовности этапа 1:**
 
@@ -368,14 +371,14 @@
 **Приоритет P0:**
 
 - ✅ `@EnableJpaAuditing` включён.
-- ⬜ Проверить `createdAt`/`updatedAt` в тестах.
+- ✅ Проверить `createdAt`/`updatedAt` в тестах.
 - ⬜ JWT `sub` → `user.id`; `CurrentUser` по id; тест смены email.
 - ⬜ 400 для `MethodArgumentTypeMismatchException`, `BindException`, `HandlerMethodValidationException`.
 - ⬜ Единая строгая политика `tagIds` (404) для Book и Recipe.
 - ⬜ `currentPassword` для смены email/пароля.
-- ⬜ `@ActiveProfiles("test")` для `ReceiptBookApplicationTests`; Testcontainers — отдельный тег/профиль.
+- ✅ `@ActiveProfiles("test")` для `ReceiptBookApplicationTests`; Testcontainers — отдельный тег/профиль.
 - ⬜ 401 для неаутентифицированных, 403 — для запрета.
-- ⬜ Явная валидация `visibility` в PATCH.
+- ✅ Явная валидация `visibility` в PATCH.
 - ✅ Переименовать корневой пакет в Java-стиль.
 - ⬜ Подключить Flyway:
   - `V1__init.sql` по текущей схеме;
@@ -386,18 +389,18 @@
 
 **Приоритет P1:**
 
-- ⬜ Зафиксировать контракт полей Book/Recipe (см. 3.7).
+- ✅ Зафиксировать контракт полей Book/Recipe (см. 3.7).
 - ⬜ `PasswordPolicy` + `@ValidPassword`.
 - ⬜ Email-стратегия C: нормализация + DB-level case-insensitive unique index.
 - ⬜ Реализовать админ-CRUD категорий (этап 4).
-- ⬜ `portions`/`calories` → `Integer`, если необязательны.
-- ⬜ `difficulty`/`cuisine` default `UNKNOWN` и в маппере, а не только в модели.
+- ✅ `portions`/`calories` → `Integer`.
+- ✅ `difficulty`/`cuisine` default `UNKNOWN` и в маппере, а не только в модели.
 - ⬜ `MAX_LIMIT` → `MAX_SEARCH_LIMIT`; `SearchLimits`; `Math.clamp` в Tag/Ingredient.
 - ⬜ Уникальность `(recipe_id, ingredient_id)`.
 - ⬜ LIKE: `Locale.ROOT` + escape `%`/`_`.
-- ⬜ Механизм создания первого администратора (env-переменные или миграция).
-- ⬜ OpenAPI/Swagger.
-- ⬜ Зафиксировать версию PostgreSQL в Testcontainers.
+- ✅ Механизм создания первого администратора (env-переменные для web, дефолт для local).
+- ✅ OpenAPI/Swagger.
+- ✅ Зафиксировать версию PostgreSQL для Testcontainers.
 - ⬜ Убрать H2 shutdown warning (`DB_CLOSE_ON_EXIT=FALSE`).
 - ⬜ Упростить/починить конфигурацию `AuthenticationProvider`.
 - ⬜ Оптимизировать N+1: групповой count для книг, `@EntityGraph`/`@BatchSize` для рецептов.

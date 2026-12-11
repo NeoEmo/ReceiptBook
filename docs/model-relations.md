@@ -67,6 +67,7 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `title`, `time`, `bookId` — обязательны.
 - `description`, `sources`, `portions`, `calories` — необязательны.
 - `description` и `steps` необязательны: пользователь может вести шаги в описании.
+- `portions` и `calories` — `Integer`, чтобы различать `0` и «не указано».
 - `difficulty`, `cuisine` — по умолчанию `UNKNOWN`.
 - `category` — nullable; `null` означает «Не указано».
 - `tags` и `recipeIngredients` — пустые списки, если их нет.
@@ -110,10 +111,13 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 
 Основные DTO: `UserDTO`, `BookDTO`, `RecipeDTO`, `CategoryDTO`, `TagDTO`, `IngredientDTO`,
 `StepDTO`, `RecipeIngredientDTO` и их Create/Patch-варианты.
+`BookDTO`/`RecipeDTO` используют `@JsonInclude(NON_NULL)`: необязательные поля
+с `null` не попадают в ответ, пустые коллекции остаются `[]`.
 
 ## Сервисы
 
 - `UserService` — регистрация, профиль, обновление, проверка self/admin.
+- `AdminBootstrapService` — создание администратора, если его ещё нет.
 - `BookService` — CRUD, пагинация, фильтры, видимость, `recipeCount`.
 - `RecipeService` — CRUD, вложенные шаги/ингредиенты, проверки категории/тегов/ингредиентов.
 - `CategoryService` — только чтение.
@@ -127,8 +131,13 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - Пароли — BCrypt.
 - Роли в claim `roles`, префикс `ROLE_`.
 - `SecurityConfig`: stateless, JWT resource server, публичные GET книг/рецептов/справочников,
-  регистрация и логин; остальное требует аутентификации.
+  регистрация и логин, Swagger; остальное требует аутентификации.
 - `CurrentUser` достаёт пользователя из `SecurityContext`.
+- `AdminBootstrapService` + `LocalAdminInitializer` / `WebAdminInitializer`:
+  - `local` — дефолтный `admin@admin.com` / `admin`;
+  - `web` — обязательные `APP_ADMIN_EMAIL` / `APP_ADMIN_PASSWORD`, иначе старт падает;
+  - `test` — bootstrap отключён.
+- `OpenApiConfig` добавляет Bearer-схему для Swagger UI.
 - `BookAccess`:
   - публичная книга читается всеми;
   - приватная чужая книга отвечает `404`;
@@ -156,8 +165,9 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 
 ## Тесты
 
-- `ApiIntegrationTest` — H2, MockMvc: регистрация, логин, JWT, книги, рецепты, видимость, права.
-- `ReceiptBookApplicationTests` — проверка контекста.
+- `ApiIntegrationTest` — H2, MockMvc: регистрация, логин, JWT, книги, рецепты, видимость, права,
+  контракт обязательных/необязательных полей, PATCH-семантика, админ-независимые проверки.
+- `ReceiptBookApplicationTests` — проверка контекста в профиле `test`.
 - Testcontainers-конфигурация зарезервирована для будущих parity-тестов с PostgreSQL.
 
 ## Известные долги
@@ -168,4 +178,3 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - Нет Flyway.
 - N+1 при подсчёте рецептов и загрузке связей.
 - Нет со-авторов, предложений изменений и форков.
-- Пакет переименован в `hexletstd.mypet.receiptbook`.
