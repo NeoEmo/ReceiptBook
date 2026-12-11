@@ -17,6 +17,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
@@ -49,6 +50,7 @@ public class Recipe extends SuperObject {
 	/**
 	 * Название рецепта.
 	 */
+	@Column(nullable = false)
 	private String title;
 	/**
 	 * Описание рецепта.
@@ -68,11 +70,11 @@ public class Recipe extends SuperObject {
 	/**
 	 * Количество порций.
 	 */
-	private int portions;
+	private Integer portions;
 	/**
 	 * Калорийность рецепта.
 	 */
-	private int calories;
+	private Integer calories;
 	/**
 	 * Время приготовления.
 	 */
@@ -80,8 +82,8 @@ public class Recipe extends SuperObject {
 	/**
 	 * Автор рецепта.
 	 */
-	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "author_id")
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "author_id", nullable = false)
 	private User author;
 	/**
 	 * URL иконки рецепта. Зарезервировано для будущей функциональности и пока не используется в DTO.
@@ -112,7 +114,7 @@ public class Recipe extends SuperObject {
 			joinColumns = @JoinColumn(name = "recipe_id"),
 			inverseJoinColumns = @JoinColumn(name = "tag_id")
 	)
-	private List<Tag> tags;
+	private List<Tag> tags = new ArrayList<>();
 	/**
 	 * Источники, откуда взят рецепт.
 	 */
@@ -127,12 +129,12 @@ public class Recipe extends SuperObject {
 	 * Шаги приготовления; удаляются вместе с рецептом.
 	 */
 	@OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
-	private List<Step> steps;
+	private List<Step> steps = new ArrayList<>();
 	/**
 	 * Ингредиенты рецепта с количеством и единицами измерения; удаляются вместе с рецептом.
 	 */
 	@OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
-	private List<RecipeIngredient> recipeIngredients;
+	private List<RecipeIngredient> recipeIngredients = new ArrayList<>();
 	/**
 	 * Кухня.
 	 */

@@ -16,6 +16,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
@@ -44,6 +45,7 @@ public class Book extends SuperObject {
 	/**
 	 * Название книги.
 	 */
+	@Column(nullable = false)
 	private String title;
 	/**
 	 * Описание книги.
@@ -63,12 +65,12 @@ public class Book extends SuperObject {
 	 * Рецепты, входящие в книгу. При удалении книги удаляются вместе с ней.
 	 */
 	@OneToMany(mappedBy = "book", cascade = CascadeType.ALL, orphanRemoval = true)
-	private List<Recipe> recipes;
+	private List<Recipe> recipes = new ArrayList<>();
 	/**
 	 * Автор книги.
 	 */
-	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "author_id")
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "author_id", nullable = false)
 	private User author;
 	/**
 	 * Дата и время создания книги.
@@ -94,5 +96,5 @@ public class Book extends SuperObject {
 			joinColumns = @JoinColumn(name = "book_id"),
 			inverseJoinColumns = @JoinColumn(name = "tag_id")
 	)
-	private List<Tag> tags;
+	private List<Tag> tags = new ArrayList<>();
 }
