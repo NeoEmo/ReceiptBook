@@ -32,6 +32,22 @@ Backend для книг рецептов: пользователи создаю�
 - H2 Console: `http://localhost:8080/h2-console`
 - JDBC URL: `jdbc:h2:file:<user.home>/.receiptbook/db/receiptbook;AUTO_SERVER=TRUE`
 
+## Фронтенд
+
+Интерфейс живёт в `frontend/`: Vite + React + Redux Toolkit/RTK Query + Tailwind CSS.
+План развития — `FRONTPLAN.md`.
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Vite открывает `http://localhost:5173` и проксирует `/api` на `http://localhost:8080`.
+Backend при этом должен быть запущен отдельно (`.\gradlew.bat bootRun`).
+
+Сборка: `npm run build` (результат в `frontend/dist/`).
+
 ## Профили
 
 | Профиль | База | Назначение |
