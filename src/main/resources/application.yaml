@@ -2,7 +2,7 @@ spring:
   application:
     name: receiptbook
   profiles:
-    default: local
+    active: local
   jpa:
     open-in-view: false
 
