@@ -7,6 +7,8 @@ import hexletstd.mypet.receiptbook.exceptions.ResourceAlreadyExistsException;
 import hexletstd.mypet.receiptbook.mapper.IngredientMapper;
 import hexletstd.mypet.receiptbook.model.Ingredient;
 import hexletstd.mypet.receiptbook.repository.IngredientRepository;
+import hexletstd.mypet.receiptbook.util.LikePattern;
+import hexletstd.mypet.receiptbook.util.SearchLimits;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -17,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class IngredientService {
-	private static final int MAX_LIMIT = 50;
 	private final IngredientRepository ingredientRepository;
 	private final IngredientMapper ingredientMapper;
 
@@ -27,14 +28,11 @@ public class IngredientService {
 	}
 
 	public List<IngredientDTO> search(String q, int limit) {
-		Pageable pageable = PageRequest.of(0, safeLimit(limit), Sort.by(Sort.Direction.ASC, "name"));
+		Pageable pageable = PageRequest.of(0, SearchLimits.clamp(limit), Sort.by(Sort.Direction.ASC, "name"));
 		if (q == null || q.isBlank()) {
 			return ingredientMapper.toDTOList(ingredientRepository.findAll(pageable).getContent());
 		}
-		return ingredientMapper.toDTOList(ingredientRepository.findByNameContainingIgnoreCase(
-				q.trim(),
-				pageable
-		));
+		return ingredientMapper.toDTOList(ingredientRepository.search(LikePattern.contains(q), pageable));
 	}
 
 	@Transactional
@@ -50,9 +48,5 @@ public class IngredientService {
 		Ingredient ingredient = ingredientMapper.toEntity(dto);
 		ingredient.setName(name);
 		return ingredientMapper.toDTO(ingredientRepository.save(ingredient));
-	}
-
-	private int safeLimit(int limit) {
-		return Math.min(Math.max(limit, 1), MAX_LIMIT);
 	}
 }

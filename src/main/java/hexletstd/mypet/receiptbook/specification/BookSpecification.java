@@ -6,6 +6,7 @@ import hexletstd.mypet.receiptbook.model.Tag;
 import hexletstd.mypet.receiptbook.model.User;
 import hexletstd.mypet.receiptbook.model.enums.BookVisibility;
 import hexletstd.mypet.receiptbook.model.enums.Role;
+import hexletstd.mypet.receiptbook.util.LikePattern;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
@@ -63,10 +64,10 @@ public class BookSpecification {
 				return cb.conjunction();
 			}
 
-			String pattern = "%" + q.trim().toLowerCase() + "%";
+			String pattern = LikePattern.contains(q);
 			return cb.or(
-					cb.like(cb.lower(root.get("title")), pattern),
-					cb.like(cb.lower(root.get("description")), pattern)
+					cb.like(cb.lower(root.get("title")), pattern, LikePattern.escapeChar()),
+					cb.like(cb.lower(root.get("description")), pattern, LikePattern.escapeChar())
 			);
 		};
 	}

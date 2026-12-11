@@ -8,6 +8,8 @@ import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
 import hexletstd.mypet.receiptbook.mapper.TagMapper;
 import hexletstd.mypet.receiptbook.model.Tag;
 import hexletstd.mypet.receiptbook.repository.TagRepository;
+import hexletstd.mypet.receiptbook.util.LikePattern;
+import hexletstd.mypet.receiptbook.util.SearchLimits;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -18,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class TagService {
-	private static final int MAX_LIMIT = 50;
 	private final TagRepository tagRepository;
 	private final TagMapper tagMapper;
 
@@ -28,11 +29,11 @@ public class TagService {
 	}
 
 	public List<TagDTO> search(String q, int limit) {
-		Pageable pageable = PageRequest.of(0, safeLimit(limit), Sort.by(Sort.Direction.ASC, "title"));
+		Pageable pageable = PageRequest.of(0, SearchLimits.clamp(limit), Sort.by(Sort.Direction.ASC, "title"));
 		if (q == null || q.isBlank()) {
 			return tagMapper.toDTOList(tagRepository.findAll(pageable).getContent());
 		}
-		return tagMapper.toDTOList(tagRepository.findByTitleContainingIgnoreCase(q.trim(), pageable));
+		return tagMapper.toDTOList(tagRepository.search(LikePattern.contains(q), pageable));
 	}
 
 	/**
@@ -62,9 +63,5 @@ public class TagService {
 		Tag tag = tagMapper.toEntity(dto);
 		tag.setTitle(title);
 		return tagMapper.toDTO(tagRepository.save(tag));
-	}
-
-	private int safeLimit(int limit) {
-		return Math.min(Math.max(limit, 1), MAX_LIMIT);
 	}
 }
