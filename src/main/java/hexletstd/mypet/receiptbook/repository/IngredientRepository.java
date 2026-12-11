@@ -15,6 +15,6 @@ public interface IngredientRepository extends JpaRepository<Ingredient, Long> {
 
 	boolean existsByNameIgnoreCase(String name);
 
-	@Query("select i from Ingredient i where lower(i.name) like :pattern escape '!'")
+	@Query("SELECT i FROM Ingredient i WHERE LOWER(i.name) LIKE :pattern ESCAPE '!'")
 	List<Ingredient> search(@Param("pattern") String pattern, Pageable pageable);
 }

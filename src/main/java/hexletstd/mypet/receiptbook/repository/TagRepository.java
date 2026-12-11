@@ -15,6 +15,6 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
 
 	boolean existsByTitleIgnoreCase(String title);
 
-	@Query("select t from Tag t where lower(t.title) like :pattern escape '!'")
+	@Query("SELECT t FROM Tag t WHERE LOWER(t.title) LIKE :pattern ESCAPE '!'")
 	List<Tag> search(@Param("pattern") String pattern, Pageable pageable);
 }

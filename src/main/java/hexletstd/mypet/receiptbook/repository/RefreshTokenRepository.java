@@ -14,17 +14,17 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("select t from RefreshToken t where t.tokenHash = :tokenHash")
+	@Query("SELECT t FROM RefreshToken t WHERE t.tokenHash = :tokenHash")
 	Optional<RefreshToken> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
 
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query(
-			"update RefreshToken t set t.revokedAt = :revokedAt"
-			+ " where t.user.id = :userId and t.revokedAt is null"
+			"UPDATE RefreshToken t SET t.revokedAt = :revokedAt"
+			+ " WHERE t.user.id = :userId AND t.revokedAt IS NULL"
 	)
 	int revokeAllByUserId(@Param("userId") Long userId, @Param("revokedAt") Instant revokedAt);
 
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
-	@Query("delete from RefreshToken t where t.expiresAt < :now or t.revokedAt < :revokedBefore")
+	@Query("DELETE FROM RefreshToken t WHERE t.expiresAt < :now OR t.revokedAt < :revokedBefore")
 	int deleteExpiredAndRevoked(@Param("now") Instant now, @Param("revokedBefore") Instant revokedBefore);
 }
