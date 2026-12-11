@@ -271,6 +271,8 @@ class ApiIntegrationTest {
 		 .andExpect(MockMvcResultMatchers.jsonPath("$.portions").value(2))
 		 .andExpect(MockMvcResultMatchers.jsonPath("$.calories").value(150))
 		 .andExpect(MockMvcResultMatchers.jsonPath("$.category.id").value(categoryId))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.tags.length()").value(1))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.tags[0].id").value(tagId))
 		 .andExpect(MockMvcResultMatchers.jsonPath("$.steps.length()").value(1));
 
 		mockMvc
@@ -376,6 +378,8 @@ class ApiIntegrationTest {
 		 )
 		 .andExpect(MockMvcResultMatchers.status().isOk())
 		 .andExpect(MockMvcResultMatchers.jsonPath("$.description").value("Новое описание"))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.tags.length()").value(1))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.tags[0].id").value(tagId))
 		 .andExpect(MockMvcResultMatchers.jsonPath("$.visibility").value("PRIVATE"));
 	}
 
