@@ -9,6 +9,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -27,7 +28,10 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @EntityListeners(AuditingEntityListener.class)
 @Getter
 @Setter
-@Table(name = "recipe_ingredients")
+@Table(
+		name = "recipe_ingredients",
+		uniqueConstraints = @UniqueConstraint(columnNames = {"recipe_id", "ingredient_id"})
+)
 public class RecipeIngredient extends SuperObject {
 	/**
 	 * Рецепт, в котором используется ингредиент.

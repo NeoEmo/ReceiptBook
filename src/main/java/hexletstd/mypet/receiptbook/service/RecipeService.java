@@ -19,6 +19,7 @@ import hexletstd.mypet.receiptbook.repository.RecipeRepository;
 import hexletstd.mypet.receiptbook.security.BookAccess;
 import hexletstd.mypet.receiptbook.specification.RecipeSpecification;
 import hexletstd.mypet.receiptbook.util.PageableUtils;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -191,9 +192,15 @@ public class RecipeService {
 		if (ingredients == null) {
 			return;
 		}
+		Set<Long> ingredientIds = new HashSet<>();
 		for (RecipeIngredientCreateDTO ingredient : ingredients) {
 			if (ingredient == null || ingredient.getIngredientId() == null) {
 				throw new BadRequestException("Ingredient id is required");
+			}
+			if (!ingredientIds.add(ingredient.getIngredientId())) {
+				throw new BadRequestException(
+						"Ingredient with id " + ingredient.getIngredientId() + " is duplicated"
+				);
 			}
 			if (ingredient.getAmount() == null || ingredient.getAmount() <= 0) {
 				throw new BadRequestException("Ingredient amount must be positive");
