@@ -138,6 +138,23 @@ describe('validateRecipeForm', () => {
     expect(validateRecipeForm(form)).toContain('Выберите ингредиент')
   })
 
+  it('принимает дробное количество с запятой', () => {
+    const form = validForm()
+    form.ingredients = [{ key: 'a', ingredientId: 7, name: 'Сахар', amount: '0,5', unit: 'TEASPOON' }]
+
+    expect(validateRecipeForm(form)).toBe('')
+    expect(recipeFormToPayload(form).ingredients).toEqual([
+      { ingredientId: 7, amount: 0.5, unit: 'TEASPOON' },
+    ])
+  })
+
+  it('считает время с запятой ошибочным, потому что оно должно быть целым', () => {
+    const form = validForm()
+    form.time = '1,5'
+
+    expect(validateRecipeForm(form)).toContain('время')
+  })
+
   it('требует единицу измерения', () => {
     const form = validForm()
     form.ingredients = [{ key: 'a', ingredientId: 7, name: 'Мука', amount: '10', unit: '' }]

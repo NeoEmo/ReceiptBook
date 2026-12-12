@@ -248,8 +248,9 @@ export default function RecipeFormPage() {
               <input
                 id="recipe-time"
                 className="input"
-                type="number"
-                min="1"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 value={form.time}
                 onChange={change('time')}
               />
@@ -259,8 +260,9 @@ export default function RecipeFormPage() {
               <input
                 id="recipe-portions"
                 className="input"
-                type="number"
-                min="1"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 value={form.portions}
                 onChange={change('portions')}
               />
@@ -270,8 +272,9 @@ export default function RecipeFormPage() {
               <input
                 id="recipe-calories"
                 className="input"
-                type="number"
-                min="0"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 value={form.calories}
                 onChange={change('calories')}
               />
@@ -429,9 +432,9 @@ export default function RecipeFormPage() {
                 </div>
                 <input
                   className="input sm:w-28"
-                  type="number"
-                  min="0"
-                  step="0.1"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
                   aria-label={`Количество для ${ingredient.name || 'ингредиента'}`}
                   placeholder="Кол-во"
                   value={ingredient.amount}

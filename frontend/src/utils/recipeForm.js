@@ -1,3 +1,5 @@
+import { parseDecimal, parseInteger } from './number'
+
 let nextKey = 0
 
 function createKey() {
@@ -52,7 +54,11 @@ export function recipeToForm(recipe) {
       key: createKey(),
       ingredientId: ingredient.ingredientId ?? null,
       name: ingredient.ingredientName ?? '',
-      amount: ingredient.amount ?? '',
+      // в русской локали дробное количество удобнее видеть с запятой
+      amount:
+        ingredient.amount === undefined || ingredient.amount === null
+          ? ''
+          : String(ingredient.amount).replace('.', ','),
       unit: ingredient.unit ?? 'GRAM',
     })),
   }
@@ -71,9 +77,9 @@ export function recipeFormToPayload(form, bookId = null) {
     categoryId: form.categoryId ? Number(form.categoryId) : null,
     difficulty: form.difficulty || null,
     cuisine: form.cuisine || null,
-    portions: form.portions === '' || form.portions === null ? null : Number(form.portions),
-    calories: form.calories === '' || form.calories === null ? null : Number(form.calories),
-    time: form.time === '' || form.time === null ? null : Number(form.time),
+    portions: parseInteger(form.portions),
+    calories: parseInteger(form.calories),
+    time: parseInteger(form.time),
     sources: form.sources.trim() || null,
     tagIds: form.tags.map((tag) => tag.id).sort((left, right) => left - right),
     steps: form.steps
@@ -84,7 +90,7 @@ export function recipeFormToPayload(form, bookId = null) {
       .filter((ingredient) => ingredient.ingredientId)
       .map((ingredient) => ({
         ingredientId: ingredient.ingredientId,
-        amount: Number(ingredient.amount),
+        amount: parseDecimal(ingredient.amount),
         unit: ingredient.unit,
       })),
   }
@@ -106,17 +112,21 @@ export function validateRecipeForm(form) {
     return 'Название не может быть пустым'
   }
 
-  const time = Number(form.time)
+  const time = parseInteger(form.time)
 
-  if (form.time === '' || !Number.isInteger(time) || time < 1) {
+  if (time === null || Number.isNaN(time) || time < 1) {
     return 'Укажите время приготовления в минутах (целое число от 1)'
   }
 
-  if (form.portions !== '' && (!Number.isInteger(Number(form.portions)) || Number(form.portions) < 1)) {
+  const portions = parseInteger(form.portions)
+
+  if (portions !== null && (Number.isNaN(portions) || portions < 1)) {
     return 'Порции — целое число от 1'
   }
 
-  if (form.calories !== '' && (!Number.isInteger(Number(form.calories)) || Number(form.calories) < 0)) {
+  const calories = parseInteger(form.calories)
+
+  if (calories !== null && (Number.isNaN(calories) || calories < 0)) {
     return 'Калории — целое число от 0'
   }
 
@@ -128,9 +138,9 @@ export function validateRecipeForm(form) {
       continue
     }
 
-    const amount = Number(ingredient.amount)
+    const amount = parseDecimal(ingredient.amount)
 
-    if (!ingredient.amount || Number.isNaN(amount) || amount <= 0) {
+    if (amount === null || Number.isNaN(amount) || amount <= 0) {
       return `Укажите количество для ингредиента «${ingredient.name || 'без названия'}»`
     }
 
