@@ -275,15 +275,36 @@ cd dist
 | GET | `/api/books?page=&size=&sort=&q=&authorId=&tagId=` | все с учётом видимости |
 | GET | `/api/books/{id}` | все с учётом видимости |
 | POST | `/api/books` | авторизованный |
-| PATCH | `/api/books/{id}` | владелец или админ |
-| DELETE | `/api/books/{id}` | владелец или админ |
+| PATCH | `/api/books/{id}` | владелец, админ или `WRITE`-со-автор |
+| DELETE | `/api/books/{id}` | владелец, админ или `DELETE`-со-автор |
+| GET | `/api/books/{id}/collaborators` | владелец или админ |
+| POST | `/api/books/{id}/collaborators` | владелец или админ |
+| PATCH | `/api/books/{id}/collaborators/{collaboratorId}` | владелец или админ |
+| DELETE | `/api/books/{id}/collaborators/{collaboratorId}` | владелец или админ |
+| POST | `/api/books/{id}/fork` | авторизованный, публичная книга |
 | GET | `/api/recipes?page=&size=&sort=&q=&bookId=&categoryId=&tagId=&difficulty=&cuisine=&authorId=` | все с учётом видимости |
 | GET | `/api/recipes/{id}` | все с учётом видимости |
 | POST | `/api/recipes` | авторизованный + доступ к книге |
-| PATCH | `/api/recipes/{id}` | владелец книги или админ |
-| DELETE | `/api/recipes/{id}` | владелец книги или админ |
+| PATCH | `/api/recipes/{id}` | владелец, админ или `WRITE`-со-автор |
+| DELETE | `/api/recipes/{id}` | владелец, админ или `DELETE`-со-автор |
+| POST | `/api/recipes/{id}/proposals` | авторизованный, публичная книга |
+| GET | `/api/recipes/{id}/proposals` | владелец/`WRITE` или автор предложений |
+| GET | `/api/proposals/{id}` | владелец/`WRITE` или автор предложения |
+| POST | `/api/proposals/{id}/accept` | владелец/`WRITE` |
+| POST | `/api/proposals/{id}/reject` | владелец/`WRITE` |
+| POST | `/api/proposals/{id}/withdraw` | автор предложения |
 
 Списки возвращаются в `PageDTO`: `items`, `page`, `size`, `total`, `totalPages`.
+
+## Коллаборация
+
+- Владелец/админ добавляет со-автора по email с правами `READ`, `WRITE`, `DELETE`.
+- `WRITE`/`DELETE` неявно дают `READ`.
+- Права на рецепты наследуются от книги.
+- Предложения принимаются только для публичных книг; владелец применяет их через
+  `accept`, при устаревшей версии — `409` и статус `CONFLICTED`.
+- Форк создаёт независимую приватную книгу текущего пользователя с атрибуцией
+  `forkedFromId` / `forkedFromTitle`.
 
 ## Swagger
 

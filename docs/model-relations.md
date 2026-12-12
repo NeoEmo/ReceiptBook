@@ -39,6 +39,9 @@ Book * ─── * Tag            через book_tags
 Recipe * ─── * Tag          через recipe_tags
 Recipe 1 ─── 0..* Step
 Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
+Book * ─── * User через book_collaborators (collaborators)
+Recipe 1 ─── 0..* Proposal * ─── 1 User (proposer)
+Book 1 ─── 0..* Book (forked_from, self-reference)
 ```
 
 ### Сущности
@@ -70,6 +73,8 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `tags` — many-to-many через `book_tags`.
 - `@Version` — оптимистичная блокировка.
 - `iconUrl` зарезервирован на будущее и пока не используется в DTO.
+- `forkedFrom`, `forkedFromTitle`, `forkedAt` — атрибуция форка; FK с `ON DELETE SET NULL`.
+- Со-авторы — `BookCollaborator` с набором `BookPermission`.
 
 #### `Recipe`
 
@@ -106,6 +111,23 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `Step.stepNumber` назначается сервисом по порядку списка.
 - `RecipeIngredient` хранит `amount` и `unit`; пара `(recipe_id, ingredient_id)` уникальна.
 
+#### `BookCollaborator`
+
+- Связь книги и пользователя-со-автора.
+- `permissions` — набор `READ` / `WRITE` / `DELETE`.
+- `WRITE`/`DELETE` неявно дают `READ`.
+- Уникальная пара `(book_id, user_id)`.
+- Управлять может только владелец книги или админ.
+
+#### `Proposal`
+
+- Предложение изменений рецепта: `targetRecipe`, `proposer`, `decidedBy`.
+- `baseVersion` — версия рецепта на момент создания.
+- `payload` — JSON `RecipePatchDTO` в `VARCHAR(100000)`.
+- `status`: `PENDING`, `ACCEPTED`, `REJECTED`, `CONFLICTED`, `WITHDRAWN`.
+- `comment`, `createdAt`, `decidedAt`.
+- Принятие проверяет `baseVersion` и права `WRITE`.
+
 #### `RefreshToken`
 
 - Одна запись на активную сессию пользователя.
@@ -137,8 +159,10 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `AdminBootstrapService` — создание администратора, если его ещё нет.
 - `RefreshTokenService` — выдача, ротация, отзыв и очистка refresh-токенов.
 - `GoogleAuthService` — проверка Google ID token, привязка identity и создание passwordless-пользователя.
-- `BookService` — CRUD, пагинация, фильтры, видимость, пакетный `recipeCount`.
-- `RecipeService` — CRUD, вложенные шаги/ингредиенты, проверки категории/тегов/ингредиентов.
+- `BookCollaboratorService` — управление со-авторами по email и их правами.
+- `ProposalService` — предложения изменений, принятие/отклонение/отзыв, проверка версии.
+- `BookService` — CRUD, пагинация, фильтры, видимость, пакетный `recipeCount`, форки.
+- `RecipeService` — CRUD, вложенные шаги/ингредиенты, проверки категории/тегов/ингредиентов, флаги прав.
 - `CategoryService` — только чтение.
 - `TagService`, `IngredientService` — поиск и создание с проверкой дубликатов.
 
@@ -162,8 +186,12 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `BookAccess`:
   - публичная книга читается всеми;
   - приватная чужая книга отвечает `404`;
-  - запись/удаление — владелец или админ;
-  - публичная чужая книга: чтение можно, запись — `403`.
+  - владелец/админ — все права;
+  - со-автор — по набору `READ`/`WRITE`/`DELETE`;
+  - `WRITE`/`DELETE` неявно дают `READ`;
+  - управление со-авторами — только владелец/админ.
+- `BookSpecification`/`RecipeSpecification` включают приватные книги, где пользователь со-автор.
+- `BookDTO`/`RecipeDTO` содержат `canEdit`/`canDelete`; `BookDTO` — `canManageCollaborators`.
 
 ## Ошибки
 
@@ -173,7 +201,7 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `401` — неверный логин, нет/просрочен токен, невалидный refresh;
 - `403` — нет прав или неверный `currentPassword`;
 - `404` — ресурс не найден/скрыт;
-- `409` — дубликат или конфликт версий;
+- `409` — дубликат, конфликт версий или предложение уже не `PENDING`;
 - `500` — непредвиденная ошибка.
 
 ## База данных и окружения
@@ -193,10 +221,11 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `AuthProvidersDisabledTest` — Google выключен без client id.
 - `OptimisticLockingTest` — конфликт `@Version`.
 - `PostgresMigrationTest` — PostgreSQL-миграции и `validate` через Testcontainers.
+- `Stage3IntegrationTest` — со-авторы, права, предложения, конфликты и форки.
 - `ReceiptBookApplicationTests` — проверка контекста в профиле `test`.
 - `MigrationParityTest` — одинаковый набор версий миграций для H2 и PostgreSQL.
 
 ## Известные долги
 
-- Нет со-авторов, предложений изменений и форков.
 - Названия тегов приватных книг видны в публичном поиске (принято как ограничение).
+- Уведомления о предложениях и со-авторах не реализованы.

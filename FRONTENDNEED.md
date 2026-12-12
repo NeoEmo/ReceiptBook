@@ -49,11 +49,14 @@
 - `BookDTO`:
   - `recipeCount`, а не вложенные рецепты;
   - `tags` — `[]`, если тегов нет;
-  - `description` может отсутствовать в JSON.
+  - `description` может отсутствовать в JSON;
+  - `canEdit`, `canDelete`, `canManageCollaborators` — права текущего пользователя;
+  - `forkedFromId`, `forkedFromTitle` — только для форков.
 - `RecipeDTO`:
   - `description`, `sources`, `portions`, `calories`, `category` могут отсутствовать;
   - `difficulty`/`cuisine` — `UNKNOWN`, если не указаны;
-  - `tags`, `steps`, `ingredients` — `[]`, если пусто.
+  - `tags`, `steps`, `ingredients` — `[]`, если пусто;
+  - `canEdit`, `canDelete` наследуются от книги.
 - `UserDTO` содержит `hasPassword`: `false` для passwordless-аккаунта Google.
 - Не выводить поля, которых нет в API: иконки, рейтинг, комментарии.
 
@@ -94,11 +97,15 @@
 
 ### Видимость и права
 
-- `PRIVATE` — видит только автор и админ.
+- `PRIVATE` — видят автор, админ и со-авторы с любым правом.
 - `PUBLIC` — читают все.
-- Редактировать/удалять книгу/рецепт может автор книги или админ.
-- Чужая приватная книга → 404, запись в чужую публичную → 403.
-- Кнопки правки/удаления показывать только владельцу или админу.
+- Редактировать книгу/рецепт может автор, админ или со-автор с `WRITE`.
+- Удалять — автор, админ или со-автор с `DELETE`.
+- Управлять со-авторами — только автор или админ.
+- `WRITE` и `DELETE` неявно дают `READ`.
+- Чужая приватная книга без прав → `404`, запись без `WRITE` → `403`.
+- Для UI использовать `canEdit`, `canDelete`, `canManageCollaborators` из DTO,
+  а не сравнивать `authorId` вручную.
 
 ### Профиль
 
@@ -144,6 +151,71 @@
   `currentPassword`; после этого `hasPassword = true`, а refresh-сессии отзываются.
 - Для реального входа в Google Cloud Console должны быть добавлены Authorized JavaScript origins:
   `http://localhost:5173` и `http://localhost:8080`.
+
+### Со-авторы
+
+Все маршруты требуют авторизации; управляет ими только владелец книги или админ.
+
+- `GET /api/books/{id}/collaborators` → `BookCollaboratorDTO[]`.
+- `POST /api/books/{id}/collaborators`:
+  ```json
+  {
+    "email": "user@example.com",
+    "permissions": ["READ", "WRITE"]
+  }
+  ```
+  - пользователь не найден → `404`;
+  - уже со-автор → `409`;
+  - владелец/админ не могут быть со-авторами → `400`.
+- `PATCH /api/books/{id}/collaborators/{collaboratorId}`:
+  ```json
+  { "permissions": ["READ", "DELETE"] }
+  ```
+- `DELETE /api/books/{id}/collaborators/{collaboratorId}` → `204`.
+
+`BookCollaboratorDTO`:
+
+```json
+{
+  "id": 1,
+  "userId": 2,
+  "fullName": "Иван",
+  "email": "ivan@example.com",
+  "permissions": ["READ", "WRITE"]
+}
+```
+
+### Предложения изменений
+
+- `POST /api/recipes/{id}/proposals`:
+  ```json
+  {
+    "comment": "Поправил количество соли",
+    "payload": { "ingredients": [...], "time": 40 }
+  }
+  ```
+  - `payload` — те же поля, что у PATCH рецепта;
+  - только для публичных книг;
+  - владелец книги не создаёт предложения (`400`);
+  - один `PENDING` на пользователя и рецепт (`409`).
+- `GET /api/recipes/{id}/proposals?page=&size=` → `PageDTO<ProposalDTO>`;
+  - владелец/админ/`WRITE`-со-автор видит все;
+  - остальные — только свои.
+- `GET /api/proposals/{id}`.
+- `POST /api/proposals/{id}/accept` — применяет изменения; при устаревшей версии
+  `409`, статус `CONFLICTED`.
+- `POST /api/proposals/{id}/reject`.
+- `POST /api/proposals/{id}/withdraw` — только автор предложения.
+
+### Форки
+
+- `POST /api/books/{id}/fork`:
+  - только публичная исходная книга;
+  - создаёт `PRIVATE` книгу текущего пользователя;
+  - копирует рецепты, шаги, ингредиенты и связи с тегами;
+  - `201` + `Location`.
+- `BookDTO` форка содержит `forkedFromId` и `forkedFromTitle`.
+- Владелец форка сразу может редактировать/удалять его и управлять со-авторами.
 
 ### CORS
 
