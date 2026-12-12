@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 export default function NotFoundPage() {
+  useDocumentTitle('Страница не найдена')
+
   return (
     <div className="card">
       <div className="card-body text-center">

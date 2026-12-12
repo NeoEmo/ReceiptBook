@@ -12,6 +12,11 @@ function applyTheme(mode) {
   const root = document.documentElement
   root.classList.toggle('dark', mode === 'dark')
   root.style.colorScheme = mode
+
+  // цвет адресной строки на мобильных подстраивается под тему
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', mode === 'dark' ? '#020617' : '#ffffff')
 }
 
 function SunIcon() {

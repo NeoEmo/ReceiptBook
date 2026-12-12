@@ -6,6 +6,7 @@ import GoogleSignInButton from '../components/GoogleSignInButton'
 import PasswordInput from '../components/PasswordInput'
 import { selectAuthNotice, selectAuthStatus } from '../features/auth/authSlice'
 import { loginWithCredentials, loginWithGoogle } from '../features/auth/thunks'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getApiErrorMessage } from '../utils/errors'
 
 export default function LoginPage() {
@@ -20,6 +21,8 @@ export default function LoginPage() {
 
   const from = location.state?.from || '/'
   const notice = location.state?.message || storeNotice
+
+  useDocumentTitle('Вход')
 
   const handleGoogleCredential = useCallback(
     async (idToken) => {

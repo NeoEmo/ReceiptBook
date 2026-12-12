@@ -9,6 +9,7 @@ import Pagination from '../components/Pagination'
 import RecipeList from '../components/RecipeList'
 import Spinner from '../components/Spinner'
 import TabNav from '../components/TabNav'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { usePageParam } from '../hooks/usePageParam'
 import { plural } from '../utils/format'
 
@@ -26,6 +27,8 @@ export default function TagPage() {
   const { data: tag, error: tagError, refetch: refetchTag } = useGetTagQuery(tagId)
 
   const heading = tag?.title ? `#${tag.title}` : title ? `#${title}` : `Тег #${tagId}`
+
+  useDocumentTitle(tag?.title ? `#${tag.title}` : `Тег #${tagId}`)
 
   const tabTo = (key) => {
     const next = new URLSearchParams(searchParams)

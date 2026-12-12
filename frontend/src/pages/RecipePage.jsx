@@ -9,6 +9,7 @@ import Spinner from '../components/Spinner'
 import TagList from '../components/TagList'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
 import { pushToast } from '../features/toast/toastSlice'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getApiErrorMessage } from '../utils/errors'
 import { formatDateTime, formatMinutes } from '../utils/format'
 import { cuisineLabels, difficultyLabels, labelOf } from '../utils/labels'
@@ -33,6 +34,8 @@ export default function RecipePage() {
   const [deleteError, setDeleteError] = useState('')
   const [deleteRecipe, { isLoading: isDeleting }] = useDeleteRecipeMutation()
   const { data: recipe, isLoading, error, refetch } = useGetRecipeQuery(id)
+
+  useDocumentTitle(recipe?.title)
 
   const handleDelete = async () => {
     setDeleteError('')

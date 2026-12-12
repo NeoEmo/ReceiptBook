@@ -6,6 +6,7 @@ import { baseApi } from '../api/baseApi'
 import FormField from '../components/FormField'
 import PasswordInput from '../components/PasswordInput'
 import { endSession, selectUser, setNotice, setUser } from '../features/auth/authSlice'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getApiErrorMessage } from '../utils/errors'
 import { labelOf, roleLabels } from '../utils/labels'
 
@@ -14,6 +15,8 @@ export default function ProfilePage() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const [updateMe, { isLoading }] = useUpdateMeMutation()
+
+  useDocumentTitle('Профиль')
 
   const [values, setValues] = useState({
     fullName: user?.fullName ?? '',

@@ -6,6 +6,7 @@ import GoogleSignInButton from '../components/GoogleSignInButton'
 import PasswordInput from '../components/PasswordInput'
 import { selectAuthStatus } from '../features/auth/authSlice'
 import { loginWithGoogle, registerAndLogin } from '../features/auth/thunks'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getApiErrorMessage } from '../utils/errors'
 
 const EMPTY_FORM = { fullName: '', email: '', password: '', confirmPassword: '' }
@@ -17,6 +18,8 @@ export default function RegisterPage() {
   const [values, setValues] = useState(EMPTY_FORM)
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useDocumentTitle('Регистрация')
 
   if (status === 'authenticated') {
     return <Navigate to="/" replace />

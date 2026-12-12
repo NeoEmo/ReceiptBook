@@ -17,6 +17,7 @@ import Spinner from '../components/Spinner'
 import TagPicker from '../components/TagPicker'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
 import { pushToast } from '../features/toast/toastSlice'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getApiErrorMessage } from '../utils/errors'
 import { cuisineLabels, difficultyLabels, unitLabels, visibilityLabels } from '../utils/labels'
 import { buildPatch } from '../utils/patch'
@@ -84,6 +85,8 @@ export default function RecipeFormPage() {
 
   const heading = isEdit ? 'Редактировать рецепт' : 'Новый рецепт'
   const backTo = isEdit && recipe ? `/recipes/${id}` : bookId ? `/books/${bookId}` : '/'
+
+  useDocumentTitle(heading)
 
   const change = (field) => (event) => {
     setForm((previous) => ({ ...previous, [field]: event.target.value }))

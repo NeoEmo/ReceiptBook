@@ -10,6 +10,7 @@ import Spinner from '../components/Spinner'
 import TagPicker from '../components/TagPicker'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
 import { pushToast } from '../features/toast/toastSlice'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getApiErrorMessage } from '../utils/errors'
 import { visibilityLabels } from '../utils/labels'
 import { buildPatch } from '../utils/patch'
@@ -47,6 +48,8 @@ export default function BookFormPage() {
   const [updateBook, { isLoading: isUpdating }] = useUpdateBookMutation()
 
   const book = bookQuery.data
+
+  useDocumentTitle(isEdit ? 'Редактировать книгу' : 'Новая книга')
   const [form, setForm] = useState(EMPTY_BOOK)
   const [initial, setInitial] = useState(EMPTY_BOOK)
   const [loaded, setLoaded] = useState(!isEdit)

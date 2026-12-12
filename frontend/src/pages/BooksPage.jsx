@@ -6,6 +6,7 @@ import ErrorBanner from '../components/ErrorBanner'
 import Spinner from '../components/Spinner'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
 import { usePageParam } from '../hooks/usePageParam'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { plural } from '../utils/format'
 
 const PAGE_SIZE = 10
@@ -13,6 +14,7 @@ const PAGE_SIZE = 10
 export default function BooksPage() {
   const [page, setPage] = usePageParam()
   const user = useCurrentUser()
+  useDocumentTitle('Книги рецептов')
 
   const { data, isLoading, isFetching, error, refetch } = useGetBooksQuery({
     page,

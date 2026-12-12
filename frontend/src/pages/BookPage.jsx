@@ -13,6 +13,7 @@ import TagList from '../components/TagList'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
 import { pushToast } from '../features/toast/toastSlice'
 import { usePageParam } from '../hooks/usePageParam'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getApiErrorMessage } from '../utils/errors'
 import { formatDateTime, plural } from '../utils/format'
 import { labelOf, visibilityLabels } from '../utils/labels'
@@ -49,6 +50,8 @@ export default function BookPage() {
     },
     { skip: !bookQuery.isSuccess },
   )
+
+  useDocumentTitle(bookQuery.data?.title)
 
   const handleDelete = async () => {
     setDeleteError('')
