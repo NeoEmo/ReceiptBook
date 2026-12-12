@@ -1,6 +1,7 @@
 package hexletstd.mypet.receiptbook.config;
 
 import java.util.List;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -26,7 +27,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 	private final JwtDecoder decoder;
 
-	public SecurityConfig(JwtDecoder decoder) {
+	public SecurityConfig(@Qualifier("jwtDecoder") JwtDecoder decoder) {
 		this.decoder = decoder;
 	}
 
@@ -79,9 +80,12 @@ public class SecurityConfig {
 				  HttpMethod.POST,
 				  "/api/users",
 				  "/api/auth/login",
+				  "/api/auth/google",
 				  "/api/auth/refresh",
 				  "/api/auth/logout"
 		  )
+		  .permitAll()
+		  .requestMatchers(HttpMethod.GET, "/api/auth/providers")
 		  .permitAll()
 		  .requestMatchers(HttpMethod.GET, "/api/categories", "/api/tags", "/api/tags/**", "/api/ingredients")
 		  .permitAll()

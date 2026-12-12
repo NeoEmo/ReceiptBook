@@ -4,6 +4,7 @@ import hexletstd.mypet.receiptbook.exceptions.BadRequestException;
 import hexletstd.mypet.receiptbook.exceptions.ForbiddenException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceAlreadyExistsException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
+import hexletstd.mypet.receiptbook.exceptions.ServiceUnavailableException;
 import hexletstd.mypet.receiptbook.exceptions.UnauthorizedException;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,13 @@ public class GlobalExceptionsHandler {
 	@ExceptionHandler(UnauthorizedException.class)
 	public ResponseEntity<Map<String, String>> handleUnauthorizedException(UnauthorizedException e) {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", e.getMessage()));
+	}
+
+	@ExceptionHandler(ServiceUnavailableException.class)
+	public ResponseEntity<Map<String, String>> handleServiceUnavailableException(
+			ServiceUnavailableException e
+	) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", e.getMessage()));
 	}
 
 	@ExceptionHandler(BadRequestException.class)

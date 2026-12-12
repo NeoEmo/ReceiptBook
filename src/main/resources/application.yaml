@@ -16,3 +16,5 @@ app:
     refresh-token-ttl: 30d
     refresh-cookie-secure: false
     refresh-cleanup-cron: "0 0 3 * * *"
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
