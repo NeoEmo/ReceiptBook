@@ -15,7 +15,10 @@ import hexletstd.mypet.receiptbook.model.enums.Cuisine;
 import hexletstd.mypet.receiptbook.model.enums.Difficulty;
 import hexletstd.mypet.receiptbook.repository.TagRepository;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
@@ -122,17 +125,42 @@ public abstract class RecipeMapper {
 			}
 		}
 		if (dto.getIngredients() != null && dto.getIngredients().isPresent()) {
-			if (recipe.getRecipeIngredients() == null) {
-				recipe.setRecipeIngredients(new ArrayList<>());
-			}
-			recipe.getRecipeIngredients().clear();
-			List<RecipeIngredient> ingredients =
-					recipeIngredientMapper.toEntityList(dto.getIngredients().orElse(List.of()));
-			for (RecipeIngredient ingredient : ingredients) {
-				ingredient.setRecipe(recipe);
-				recipe.getRecipeIngredients().add(ingredient);
+			syncIngredients(recipe, dto.getIngredients().orElse(List.of()));
+		}
+	}
+
+	private void syncIngredients(Recipe recipe, List<RecipeIngredientCreateDTO> ingredients) {
+		if (recipe.getRecipeIngredients() == null) {
+			recipe.setRecipeIngredients(new ArrayList<>());
+		}
+
+		Map<Long, RecipeIngredient> existing = new HashMap<>();
+		for (RecipeIngredient ingredient : recipe.getRecipeIngredients()) {
+			if (ingredient.getIngredient() != null) {
+				existing.put(ingredient.getIngredient().getId(), ingredient);
 			}
 		}
+
+		Set<Long> requested = new HashSet<>();
+		for (RecipeIngredientCreateDTO dto : ingredients) {
+			requested.add(dto.getIngredientId());
+			RecipeIngredient ingredient = existing.get(dto.getIngredientId());
+			if (ingredient == null) {
+				ingredient = recipeIngredientMapper.toEntity(dto);
+				ingredient.setRecipe(recipe);
+				recipe.getRecipeIngredients().add(ingredient);
+			} else {
+				ingredient.setAmount(dto.getAmount());
+				ingredient.setUnit(dto.getUnit());
+			}
+		}
+
+		recipe.getRecipeIngredients().removeIf(ingredient -> {
+			if (ingredient.getIngredient() == null) {
+				return false;
+			}
+			return !requested.contains(ingredient.getIngredient().getId());
+		});
 	}
 
 	@Named("stepsToDTOList")
