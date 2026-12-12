@@ -1,8 +1,10 @@
+import { Suspense } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { selectAuthStatus, selectUser } from '../features/auth/authSlice'
 import { logoutSession } from '../features/auth/thunks'
 import ThemeToggle from '../features/theme/ThemeToggle'
+import Spinner from './Spinner'
 import ToastHost from './ToastHost'
 
 export default function Layout() {
@@ -62,7 +64,9 @@ export default function Layout() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        <Outlet />
+        <Suspense fallback={<Spinner />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">

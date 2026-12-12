@@ -1,20 +1,22 @@
-import { useEffect } from 'react'
+import { lazy, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import { selectAuthStatus } from './features/auth/authSlice'
 import { bootstrapSession } from './features/auth/thunks'
-import BookPage from './pages/BookPage'
-import BookFormPage from './pages/BookFormPage'
 import BooksPage from './pages/BooksPage'
-import LoginPage from './pages/LoginPage'
-import NotFoundPage from './pages/NotFoundPage'
-import ProfilePage from './pages/ProfilePage'
-import RecipeFormPage from './pages/RecipeFormPage'
-import RecipePage from './pages/RecipePage'
-import RegisterPage from './pages/RegisterPage'
-import TagPage from './pages/TagPage'
+
+// главная остаётся в основном чанке, остальные страницы грузятся по требованию
+const BookFormPage = lazy(() => import('./pages/BookFormPage'))
+const BookPage = lazy(() => import('./pages/BookPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const RecipeFormPage = lazy(() => import('./pages/RecipeFormPage'))
+const RecipePage = lazy(() => import('./pages/RecipePage'))
+const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const TagPage = lazy(() => import('./pages/TagPage'))
 
 export default function App() {
   const dispatch = useDispatch()
