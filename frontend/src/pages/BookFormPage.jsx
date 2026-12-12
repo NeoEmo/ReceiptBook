@@ -4,6 +4,7 @@ import { useCreateBookMutation, useGetBookQuery, useUpdateBookMutation } from '.
 import EmptyState from '../components/EmptyState'
 import ErrorBanner from '../components/ErrorBanner'
 import FormField from '../components/FormField'
+import SelectInput from '../components/SelectInput'
 import Spinner from '../components/Spinner'
 import TagPicker from '../components/TagPicker'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
@@ -165,9 +166,8 @@ export default function BookFormPage() {
           </FormField>
 
           <FormField label="Видимость" htmlFor="book-visibility">
-            <select
+            <SelectInput
               id="book-visibility"
-              className="input"
               value={form.visibility}
               onChange={change('visibility')}
             >
@@ -176,7 +176,7 @@ export default function BookFormPage() {
                   {label}
                 </option>
               ))}
-            </select>
+            </SelectInput>
           </FormField>
 
           <FormField label="Теги" htmlFor="book-tags">

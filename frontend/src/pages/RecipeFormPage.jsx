@@ -11,6 +11,7 @@ import EmptyState from '../components/EmptyState'
 import ErrorBanner from '../components/ErrorBanner'
 import FormField from '../components/FormField'
 import IngredientPicker from '../components/IngredientPicker'
+import SelectInput from '../components/SelectInput'
 import Spinner from '../components/Spinner'
 import TagPicker from '../components/TagPicker'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
@@ -247,9 +248,8 @@ export default function RecipeFormPage() {
               </p>
             ) : (
               <FormField label="Книга" htmlFor="recipe-book" hint="Рецепт создаётся в вашей книге">
-                <select
+                <SelectInput
                   id="recipe-book"
-                  className="input"
                   value={bookId}
                   onChange={(event) => setBookId(event.target.value)}
                 >
@@ -262,7 +262,7 @@ export default function RecipeFormPage() {
                         : ''}
                     </option>
                   ))}
-                </select>
+                </SelectInput>
               </FormField>
             )}
           </div>
@@ -307,9 +307,8 @@ export default function RecipeFormPage() {
             </FormField>
 
             <FormField label="Категория" htmlFor="recipe-category">
-              <select
+              <SelectInput
                 id="recipe-category"
-                className="input"
                 value={form.categoryId}
                 onChange={change('categoryId')}
               >
@@ -319,13 +318,12 @@ export default function RecipeFormPage() {
                     {category.name}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </FormField>
 
             <FormField label="Сложность" htmlFor="recipe-difficulty">
-              <select
+              <SelectInput
                 id="recipe-difficulty"
-                className="input"
                 value={form.difficulty}
                 onChange={change('difficulty')}
               >
@@ -335,23 +333,18 @@ export default function RecipeFormPage() {
                     {label}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </FormField>
 
             <FormField label="Кухня" htmlFor="recipe-cuisine">
-              <select
-                id="recipe-cuisine"
-                className="input"
-                value={form.cuisine}
-                onChange={change('cuisine')}
-              >
+              <SelectInput id="recipe-cuisine" value={form.cuisine} onChange={change('cuisine')}>
                 <option value="">Не указано</option>
                 {enumOptions(cuisineLabels).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </FormField>
           </div>
         </section>
@@ -468,8 +461,8 @@ export default function RecipeFormPage() {
                     updateRow('ingredients', ingredient.key, { amount: event.target.value })
                   }
                 />
-                <select
-                  className="input sm:w-28"
+                <SelectInput
+                  className="sm:w-28"
                   aria-label={`Единица для ${ingredient.name || 'ингредиента'}`}
                   value={ingredient.unit}
                   onChange={(event) =>
@@ -481,7 +474,7 @@ export default function RecipeFormPage() {
                       {label}
                     </option>
                   ))}
-                </select>
+                </SelectInput>
                 <button
                   type="button"
                   className="btn btn-secondary shrink-0"
