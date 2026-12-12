@@ -61,6 +61,21 @@ public class SecurityConfig {
 		  )
 		  .permitAll()
 		  .requestMatchers(
+				  HttpMethod.HEAD,
+				  "/",
+				  "/index.html",
+				  "/assets/**",
+				  "/favicon.ico",
+				  "/vite.svg",
+				  "/books/**",
+				  "/recipes/**",
+				  "/tags/**",
+				  "/login",
+				  "/register",
+				  "/profile"
+		  )
+		  .permitAll()
+		  .requestMatchers(
 				  HttpMethod.POST,
 				  "/api/users",
 				  "/api/auth/login",
@@ -70,7 +85,11 @@ public class SecurityConfig {
 		  .permitAll()
 		  .requestMatchers(HttpMethod.GET, "/api/categories", "/api/tags", "/api/tags/**", "/api/ingredients")
 		  .permitAll()
+		  .requestMatchers(HttpMethod.HEAD, "/api/categories", "/api/tags", "/api/tags/**", "/api/ingredients")
+		  .permitAll()
 		  .requestMatchers(HttpMethod.GET, "/api/books", "/api/books/**", "/api/recipes", "/api/recipes/**")
+		  .permitAll()
+		  .requestMatchers(HttpMethod.HEAD, "/api/books", "/api/books/**", "/api/recipes", "/api/recipes/**")
 		  .permitAll()
 		  .anyRequest()
 		  .authenticated())
