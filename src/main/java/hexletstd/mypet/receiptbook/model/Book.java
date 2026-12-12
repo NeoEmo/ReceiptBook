@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -90,6 +91,7 @@ public class Book extends SuperObject {
 	/**
 	 * Теги книги; связь многие-ко-многим через таблицу {@code book_tags}.
 	 */
+	@BatchSize(size = 50)
 	@ManyToMany
 	@JoinTable(
 			name = "book_tags",

@@ -16,7 +16,9 @@ import hexletstd.mypet.receiptbook.security.BookAccess;
 import hexletstd.mypet.receiptbook.specification.BookSpecification;
 import hexletstd.mypet.receiptbook.util.PageableUtils;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -58,7 +60,20 @@ public class BookService {
 		);
 
 		Page<Book> page = bookRepository.findAll(bookSpecification.build(params, currentUser), pageable);
-		List<BookDTO> items = page.getContent().stream().map(this::toDto).toList();
+		List<Book> books = page.getContent();
+		Map<Long, Long> recipeCounts = books.isEmpty()
+				? Map.of()
+				: recipeRepository
+			.countByBookIds(books.stream().map(Book::getId).toList())
+		 .stream()
+		 .collect(Collectors.toMap(
+				 RecipeRepository.BookRecipeCount::getBookId,
+				 RecipeRepository.BookRecipeCount::getRecipeCount
+		 ));
+		List<BookDTO> items = books
+			.stream()
+		 .map(book -> bookMapper.toDTO(book, recipeCounts.getOrDefault(book.getId(), 0L)))
+		 .toList();
 
 		return PageDTO.of(items, pageable.getPageNumber() + 1, pageable.getPageSize(), page.getTotalElements());
 	}

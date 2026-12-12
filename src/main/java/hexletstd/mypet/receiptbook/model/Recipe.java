@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -108,6 +109,7 @@ public class Recipe extends SuperObject {
 	/**
 	 * Теги рецепта; связь многие-ко-многим через таблицу {@code recipe_tags}.
 	 */
+	@BatchSize(size = 50)
 	@ManyToMany
 	@JoinTable(
 			name = "recipe_tags",
@@ -128,11 +130,13 @@ public class Recipe extends SuperObject {
 	/**
 	 * Шаги приготовления; удаляются вместе с рецептом.
 	 */
+	@BatchSize(size = 50)
 	@OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<Step> steps = new ArrayList<>();
 	/**
 	 * Ингредиенты рецепта с количеством и единицами измерения; удаляются вместе с рецептом.
 	 */
+	@BatchSize(size = 50)
 	@OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<RecipeIngredient> recipeIngredients = new ArrayList<>();
 	/**
