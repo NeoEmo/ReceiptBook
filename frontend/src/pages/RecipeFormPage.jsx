@@ -1,0 +1,511 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import {
+  useCreateRecipeMutation,
+  useGetRecipeQuery,
+  useUpdateRecipeMutation,
+} from '../api/recipesApi'
+import { useGetBookQuery, useGetBooksQuery } from '../api/booksApi'
+import { useGetCategoriesQuery } from '../api/dictionariesApi'
+import EmptyState from '../components/EmptyState'
+import ErrorBanner from '../components/ErrorBanner'
+import FormField from '../components/FormField'
+import IngredientPicker from '../components/IngredientPicker'
+import Spinner from '../components/Spinner'
+import TagPicker from '../components/TagPicker'
+import { useCurrentUser } from '../features/auth/useCurrentUser'
+import { getApiErrorMessage } from '../utils/errors'
+import { cuisineLabels, difficultyLabels, unitLabels, visibilityLabels } from '../utils/labels'
+import { buildPatch } from '../utils/patch'
+import { canEdit } from '../utils/permissions'
+import {
+  emptyIngredientRow,
+  emptyRecipeForm,
+  emptyStepRow,
+  moveItem,
+  recipeFormToPayload,
+  recipeToForm,
+  validateRecipeForm,
+} from '../utils/recipeForm'
+
+function enumOptions(labels, { skipUnknown = true } = {}) {
+  return Object.entries(labels).filter(([value]) => !(skipUnknown && value === 'UNKNOWN'))
+}
+
+export default function RecipeFormPage() {
+  const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const isEdit = Boolean(id)
+  const navigate = useNavigate()
+  const user = useCurrentUser()
+
+  const urlBookId = searchParams.get('bookId') ?? ''
+  const recipeQuery = useGetRecipeQuery(id, { skip: !isEdit })
+  const recipe = recipeQuery.data
+
+  const [form, setForm] = useState(() => emptyRecipeForm(urlBookId))
+  const [initial, setInitial] = useState(null)
+  const [bookId, setBookId] = useState(urlBookId)
+  const [error, setError] = useState('')
+
+  const { data: categories = [] } = useGetCategoriesQuery()
+
+  // список книг для выбора: админ видит все, остальные — свои
+  const booksQuery = useGetBooksQuery(
+    {
+      size: 100,
+      sort: 'title,asc',
+      ...(user?.role === 'ADMIN' ? {} : { authorId: user?.id }),
+    },
+    { skip: isEdit || Boolean(urlBookId) || !user },
+  )
+  const books = booksQuery.data?.items ?? []
+
+  const fixedBookQuery = useGetBookQuery(urlBookId || recipe?.bookId, {
+    skip: !(urlBookId || recipe?.bookId),
+  })
+  const fixedBook = fixedBookQuery.data
+
+  const [createRecipe, { isLoading: isCreating }] = useCreateRecipeMutation()
+  const [updateRecipe, { isLoading: isUpdating }] = useUpdateRecipeMutation()
+  const isSaving = isCreating || isUpdating
+
+  // заполняем форму, когда рецепт загрузился
+  if (isEdit && recipe && !initial) {
+    const next = recipeToForm(recipe)
+    setForm(next)
+    setInitial(recipeFormToPayload(next))
+    setBookId(String(recipe.bookId ?? ''))
+  }
+
+  const heading = isEdit ? 'Редактировать рецепт' : 'Новый рецепт'
+  const backTo = isEdit && recipe ? `/recipes/${id}` : bookId ? `/books/${bookId}` : '/'
+
+  const change = (field) => (event) => {
+    setForm((previous) => ({ ...previous, [field]: event.target.value }))
+  }
+
+  const updateRow = (listName, key, patch) => {
+    setForm((previous) => ({
+      ...previous,
+      [listName]: previous[listName].map((row) => (row.key === key ? { ...row, ...patch } : row)),
+    }))
+  }
+
+  const removeRow = (listName, key) => {
+    setForm((previous) => ({
+      ...previous,
+      [listName]: previous[listName].filter((row) => row.key !== key),
+    }))
+  }
+
+  const addRow = (listName, row) => {
+    setForm((previous) => ({ ...previous, [listName]: [...previous[listName], row] }))
+  }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setError('')
+
+    const validationError = validateRecipeForm(form)
+
+    if (validationError) {
+      setError(validationError)
+      return
+    }
+
+    if (!isEdit && !bookId) {
+      setError('Выберите книгу, в которой будет рецепт')
+      return
+    }
+
+    try {
+      if (isEdit) {
+        const payload = recipeFormToPayload(form)
+        const patch = buildPatch(initial ?? {}, payload)
+
+        if (!Object.keys(patch).length) {
+          navigate(`/recipes/${id}`)
+          return
+        }
+
+        const updated = await updateRecipe({ id, ...patch }).unwrap()
+        navigate(`/recipes/${updated.id}`)
+        return
+      }
+
+      const created = await createRecipe(recipeFormToPayload(form, bookId)).unwrap()
+      navigate(`/recipes/${created.id}`)
+    } catch (apiError) {
+      setError(getApiErrorMessage(apiError))
+    }
+  }
+
+  if (isEdit && recipeQuery.isLoading) {
+    return <Spinner />
+  }
+
+  if (isEdit && recipeQuery.error) {
+    return (
+      <div>
+        <ErrorBanner error={recipeQuery.error} onRetry={recipeQuery.refetch} />
+        <Link to="/" className="btn btn-secondary">
+          Все книги
+        </Link>
+      </div>
+    )
+  }
+
+  if (isEdit && recipe && !canEdit(recipe, user)) {
+    return (
+      <div className="card">
+        <EmptyState
+          title="Недостаточно прав"
+          description="Редактировать рецепт может только его автор или администратор."
+          action={
+            <Link to={`/recipes/${id}`} className="btn btn-secondary">
+              К рецепту
+            </Link>
+          }
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-3xl">
+      <nav className="mb-3 flex flex-wrap items-center gap-1 text-sm text-slate-500 dark:text-slate-400">
+        <Link to="/">Книги</Link>
+        {bookId ? (
+          <>
+            <span aria-hidden="true">/</span>
+            <Link to={`/books/${bookId}`}>{fixedBook?.title ?? `Книга #${bookId}`}</Link>
+          </>
+        ) : null}
+        <span aria-hidden="true">/</span>
+        <span className="text-slate-700 dark:text-slate-300">{heading}</span>
+      </nav>
+
+      <form className="space-y-6" onSubmit={handleSubmit} noValidate>
+        <section className="card">
+          <div className="card-body space-y-4">
+            <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{heading}</h1>
+
+            <FormField label="Название" htmlFor="recipe-title">
+              <input
+                id="recipe-title"
+                className="input"
+                type="text"
+                value={form.title}
+                onChange={change('title')}
+              />
+            </FormField>
+
+            <FormField label="Описание" htmlFor="recipe-description">
+              <textarea
+                id="recipe-description"
+                className="input"
+                rows={3}
+                value={form.description}
+                onChange={change('description')}
+              />
+            </FormField>
+
+            {isEdit ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Книга: {fixedBook?.title ?? `#${bookId}`} (перенести рецепт в другую книгу нельзя)
+              </p>
+            ) : urlBookId ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Книга: {fixedBook?.title ?? `#${urlBookId}`}
+              </p>
+            ) : (
+              <FormField label="Книга" htmlFor="recipe-book" hint="Рецепт создаётся в вашей книге">
+                <select
+                  id="recipe-book"
+                  className="input"
+                  value={bookId}
+                  onChange={(event) => setBookId(event.target.value)}
+                >
+                  <option value="">Выберите книгу</option>
+                  {books.map((book) => (
+                    <option key={book.id} value={book.id}>
+                      {book.title}
+                      {book.visibility === 'PRIVATE'
+                        ? ` (${visibilityLabels[book.visibility].toLowerCase()})`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            )}
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-body grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="Время, мин" htmlFor="recipe-time">
+              <input
+                id="recipe-time"
+                className="input"
+                type="number"
+                min="1"
+                value={form.time}
+                onChange={change('time')}
+              />
+            </FormField>
+
+            <FormField label="Порции" htmlFor="recipe-portions">
+              <input
+                id="recipe-portions"
+                className="input"
+                type="number"
+                min="1"
+                value={form.portions}
+                onChange={change('portions')}
+              />
+            </FormField>
+
+            <FormField label="Калории" htmlFor="recipe-calories">
+              <input
+                id="recipe-calories"
+                className="input"
+                type="number"
+                min="0"
+                value={form.calories}
+                onChange={change('calories')}
+              />
+            </FormField>
+
+            <FormField label="Категория" htmlFor="recipe-category">
+              <select
+                id="recipe-category"
+                className="input"
+                value={form.categoryId}
+                onChange={change('categoryId')}
+              >
+                <option value="">Не указано</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            <FormField label="Сложность" htmlFor="recipe-difficulty">
+              <select
+                id="recipe-difficulty"
+                className="input"
+                value={form.difficulty}
+                onChange={change('difficulty')}
+              >
+                <option value="">Не указано</option>
+                {enumOptions(difficultyLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            <FormField label="Кухня" htmlFor="recipe-cuisine">
+              <select
+                id="recipe-cuisine"
+                className="input"
+                value={form.cuisine}
+                onChange={change('cuisine')}
+              >
+                <option value="">Не указано</option>
+                {enumOptions(cuisineLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-body space-y-4">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Теги</h2>
+            <TagPicker
+              value={form.tags}
+              onChange={(tags) => setForm((previous) => ({ ...previous, tags }))}
+            />
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-body space-y-3">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Шаги</h2>
+
+            {form.steps.length === 0 ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">Шагов пока нет.</p>
+            ) : null}
+
+            {form.steps.map((step, index) => (
+              <div key={step.key} className="flex items-start gap-2">
+                <span className="mt-2 w-6 shrink-0 text-sm text-slate-500 dark:text-slate-400">
+                  {index + 1}.
+                </span>
+                <textarea
+                  className="input"
+                  rows={2}
+                  aria-label={`Шаг ${index + 1}`}
+                  value={step.description}
+                  onChange={(event) =>
+                    updateRow('steps', step.key, { description: event.target.value })
+                  }
+                />
+                <div className="mt-1 flex shrink-0 flex-col gap-1">
+                  <button
+                    type="button"
+                    className="btn btn-secondary px-2 py-1"
+                    aria-label="Поднять шаг"
+                    disabled={index === 0}
+                    onClick={() =>
+                      setForm((previous) => ({
+                        ...previous,
+                        steps: moveItem(previous.steps, index, -1),
+                      }))
+                    }
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary px-2 py-1"
+                    aria-label="Опустить шаг"
+                    disabled={index === form.steps.length - 1}
+                    onClick={() =>
+                      setForm((previous) => ({
+                        ...previous,
+                        steps: moveItem(previous.steps, index, 1),
+                      }))
+                    }
+                  >
+                    ↓
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary mt-1 shrink-0 px-2 py-1"
+                  aria-label="Удалить шаг"
+                  onClick={() => removeRow('steps', step.key)}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+
+            <button type="button" className="btn btn-secondary" onClick={() => addRow('steps', emptyStepRow())}>
+              Добавить шаг
+            </button>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-body space-y-3">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Ингредиенты</h2>
+
+            {form.ingredients.length === 0 ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">Ингредиентов пока нет.</p>
+            ) : null}
+
+            {form.ingredients.map((ingredient) => (
+              <div key={ingredient.key} className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                <div className="min-w-0 flex-1">
+                  <IngredientPicker
+                    value={ingredient.ingredientId ? { id: ingredient.ingredientId, name: ingredient.name } : null}
+                    onChange={(picked) =>
+                      updateRow('ingredients', ingredient.key, {
+                        ingredientId: picked?.id ?? null,
+                        name: picked?.name ?? '',
+                      })
+                    }
+                  />
+                </div>
+                <input
+                  className="input sm:w-28"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  aria-label={`Количество для ${ingredient.name || 'ингредиента'}`}
+                  placeholder="Кол-во"
+                  value={ingredient.amount}
+                  onChange={(event) =>
+                    updateRow('ingredients', ingredient.key, { amount: event.target.value })
+                  }
+                />
+                <select
+                  className="input sm:w-28"
+                  aria-label={`Единица для ${ingredient.name || 'ингредиента'}`}
+                  value={ingredient.unit}
+                  onChange={(event) =>
+                    updateRow('ingredients', ingredient.key, { unit: event.target.value })
+                  }
+                >
+                  {Object.entries(unitLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-secondary shrink-0"
+                  aria-label="Удалить ингредиент"
+                  onClick={() => removeRow('ingredients', ingredient.key)}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => addRow('ingredients', emptyIngredientRow())}
+            >
+              Добавить ингредиент
+            </button>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-body">
+            <FormField label="Источники" htmlFor="recipe-sources" hint="Ссылки или книги, откуда взят рецепт">
+              <textarea
+                id="recipe-sources"
+                className="input"
+                rows={2}
+                value={form.sources}
+                onChange={change('sources')}
+              />
+            </FormField>
+          </div>
+        </section>
+
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+          >
+            {error}
+          </p>
+        ) : null}
+
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="btn btn-primary" disabled={isSaving}>
+            {isSaving ? 'Сохраняем…' : isEdit ? 'Сохранить' : 'Создать рецепт'}
+          </button>
+          <Link to={backTo} className="btn btn-secondary">
+            Отмена
+          </Link>
+        </div>
+      </form>
+    </div>
+  )
+}

@@ -11,6 +11,7 @@ import BooksPage from './pages/BooksPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import ProfilePage from './pages/ProfilePage'
+import RecipeFormPage from './pages/RecipeFormPage'
 import RecipePage from './pages/RecipePage'
 import RegisterPage from './pages/RegisterPage'
 import TagPage from './pages/TagPage'
@@ -38,6 +39,8 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="books/new" element={<BookFormPage />} />
           <Route path="books/:id/edit" element={<BookFormPage />} />
+          <Route path="recipes/new" element={<RecipeFormPage />} />
+          <Route path="recipes/:id/edit" element={<RecipeFormPage />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
