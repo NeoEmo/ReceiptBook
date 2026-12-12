@@ -93,7 +93,7 @@ export default function ConfirmDialog({
     >
       <div
         ref={panelRef}
-        className="card max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto"
+        className="card dialog-panel max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
