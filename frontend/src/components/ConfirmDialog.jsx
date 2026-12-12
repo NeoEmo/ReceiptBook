@@ -1,4 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 /**
  * Модалка подтверждения действия (например, удаления).
@@ -22,20 +25,60 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }) {
+  const panelRef = useRef(null)
+  const cancelRef = useRef(null)
+  const previouslyFocusedRef = useRef(null)
+
   useEffect(() => {
     if (!open) {
       return undefined
     }
 
-    const onKeyDown = (event) => {
+    previouslyFocusedRef.current = document.activeElement
+    cancelRef.current?.focus()
+
+    // фон не должен прокручиваться под модалкой
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         onCancel()
+        return
+      }
+
+      if (event.key !== 'Tab' || !panelRef.current) {
+        return
+      }
+
+      const focusable = Array.from(panelRef.current.querySelectorAll(FOCUSABLE))
+
+      if (!focusable.length) {
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
       }
     }
 
-    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', handleKeyDown)
 
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+
+      if (previouslyFocusedRef.current instanceof HTMLElement) {
+        previouslyFocusedRef.current.focus()
+      }
+    }
   }, [open, onCancel])
 
   if (!open) {
@@ -49,7 +92,8 @@ export default function ConfirmDialog({
       onClick={onCancel}
     >
       <div
-        className="card w-full max-w-md"
+        ref={panelRef}
+        className="card max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
@@ -74,7 +118,13 @@ export default function ConfirmDialog({
           ) : null}
 
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={isBusy}>
+            <button
+              ref={cancelRef}
+              type="button"
+              className="btn btn-secondary"
+              onClick={onCancel}
+              disabled={isBusy}
+            >
               Отмена
             </button>
             <button
