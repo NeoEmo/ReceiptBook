@@ -103,6 +103,32 @@ export default function RecipeFormPage() {
     setForm((previous) => ({ ...previous, [listName]: [...previous[listName], row] }))
   }
 
+  /**
+   * Сохраняет PATCH. Ингредиенты отправляются в два шага: бэкенд вставляет новые строки
+   * раньше удаления старых и ловит уникальный индекс (см. BACKENDNEED.md), поэтому
+   * сначала очищаем список, затем отправляем полный. Когда бэкенд починят — шаг можно убрать.
+   */
+  const savePatch = async (patch) => {
+    const hasIngredients = Array.isArray(patch.ingredients) && patch.ingredients.length > 0
+
+    if (!hasIngredients) {
+      return updateRecipe({ id, ...patch }).unwrap()
+    }
+
+    await updateRecipe({ id, ingredients: [] }).unwrap()
+
+    try {
+      return await updateRecipe({ id, ...patch }).unwrap()
+    } catch (error) {
+      try {
+        await updateRecipe({ id, ingredients: initial?.ingredients ?? [] }).unwrap()
+      } catch {
+        // восстановление не удалось — пользователь увидит исходную ошибку
+      }
+      throw error
+    }
+  }
+
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
@@ -129,7 +155,7 @@ export default function RecipeFormPage() {
           return
         }
 
-        const updated = await updateRecipe({ id, ...patch }).unwrap()
+        const updated = await savePatch(patch)
         navigate(`/recipes/${updated.id}`)
         return
       }
