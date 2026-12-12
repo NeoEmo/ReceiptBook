@@ -18,6 +18,7 @@ import org.mapstruct.ReportingPolicy;
 		nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE
 )
 public interface UserMapper {
+	@Mapping(target = "hasPassword", expression = "java(user.getPasswordDigest() != null)")
 	UserDTO toDTO(User user);
 
 	@Mapping(target = "id", ignore = true)

@@ -12,6 +12,7 @@ import hexletstd.mypet.receiptbook.mapper.UserMapper;
 import hexletstd.mypet.receiptbook.model.User;
 import hexletstd.mypet.receiptbook.model.enums.Role;
 import hexletstd.mypet.receiptbook.repository.UserRepository;
+import hexletstd.mypet.receiptbook.validation.PasswordPolicy;
 import java.util.Locale;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class UserService {
-	private static final int MIN_PASSWORD_LENGTH = 8;
 	private final UserRepository userRepository;
 	private final UserMapper userMapper;
 	private final PasswordEncoder passwordEncoder;
@@ -47,11 +47,7 @@ public class UserService {
 		if (dto.getEmail() == null || dto.getEmail().isBlank()) {
 			throw new BadRequestException("Email must not be blank");
 		}
-		if (dto.getPassword() == null || dto.getPassword().length() < MIN_PASSWORD_LENGTH) {
-			throw new BadRequestException("Password must contain at least "
-					+ MIN_PASSWORD_LENGTH
-					+ " characters");
-		}
+		PasswordPolicy.validate(dto.getPassword());
 
 		String email = normalizeEmail(dto.getEmail());
 		if (userRepository.existsByEmailIgnoreCase(email)) {
@@ -113,6 +109,9 @@ public class UserService {
 		if (!changesCredentials) {
 			return;
 		}
+		if (user.getPasswordDigest() == null) {
+			return;
+		}
 
 		String currentPassword = isPresent(dto.getCurrentPassword()) ? dto.getCurrentPassword().get() : null;
 		if (currentPassword == null || currentPassword.isBlank()) {
@@ -148,11 +147,7 @@ public class UserService {
 		}
 		if (dto.getPassword() != null && dto.getPassword().isPresent()) {
 			String password = dto.getPassword().get();
-			if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
-				throw new BadRequestException(
-						"Password must contain at least " + MIN_PASSWORD_LENGTH + " characters"
-				);
-			}
+			PasswordPolicy.validate(password);
 		}
 	}
 
