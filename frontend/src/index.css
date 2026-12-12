@@ -114,6 +114,11 @@
     @apply border-sky-700 text-sky-800 dark:border-sky-400 dark:text-sky-300;
   }
 
+  .toast {
+    @apply flex items-start gap-3 rounded-md border px-3 py-2.5 text-sm shadow-lg;
+    animation: toast-in 180ms ease-out;
+  }
+
   .input {
     @apply w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-sky-500 dark:focus:ring-sky-900;
   }
@@ -129,5 +134,23 @@
   .input::-ms-reveal,
   .input::-ms-clear {
     display: none;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
   }
 }

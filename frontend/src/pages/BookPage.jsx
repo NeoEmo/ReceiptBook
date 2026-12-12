@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDispatch } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDeleteBookMutation, useGetBookQuery } from '../api/booksApi'
 import { useGetRecipesQuery } from '../api/recipesApi'
@@ -10,6 +11,7 @@ import RecipeList from '../components/RecipeList'
 import Spinner from '../components/Spinner'
 import TagList from '../components/TagList'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
+import { pushToast } from '../features/toast/toastSlice'
 import { usePageParam } from '../hooks/usePageParam'
 import { getApiErrorMessage } from '../utils/errors'
 import { formatDateTime, plural } from '../utils/format'
@@ -31,6 +33,7 @@ export default function BookPage() {
   const { id } = useParams()
   const [page, setPage] = usePageParam()
   const navigate = useNavigate()
+  const dispatch = useDispatch()
   const user = useCurrentUser()
   const [isConfirmOpen, setConfirmOpen] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -52,6 +55,7 @@ export default function BookPage() {
 
     try {
       await deleteBook(id).unwrap()
+      dispatch(pushToast('Книга удалена'))
       navigate('/', { replace: true })
     } catch (apiError) {
       setDeleteError(getApiErrorMessage(apiError))

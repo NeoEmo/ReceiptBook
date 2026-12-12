@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDispatch } from 'react-redux'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   useCreateRecipeMutation,
@@ -15,6 +16,7 @@ import SelectInput from '../components/SelectInput'
 import Spinner from '../components/Spinner'
 import TagPicker from '../components/TagPicker'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
+import { pushToast } from '../features/toast/toastSlice'
 import { getApiErrorMessage } from '../utils/errors'
 import { cuisineLabels, difficultyLabels, unitLabels, visibilityLabels } from '../utils/labels'
 import { buildPatch } from '../utils/patch'
@@ -38,6 +40,7 @@ export default function RecipeFormPage() {
   const [searchParams] = useSearchParams()
   const isEdit = Boolean(id)
   const navigate = useNavigate()
+  const dispatch = useDispatch()
   const user = useCurrentUser()
 
   const urlBookId = searchParams.get('bookId') ?? ''
@@ -157,11 +160,13 @@ export default function RecipeFormPage() {
         }
 
         const updated = await savePatch(patch)
+        dispatch(pushToast('Изменения сохранены'))
         navigate(`/recipes/${updated.id}`)
         return
       }
 
       const created = await createRecipe(recipeFormToPayload(form, bookId)).unwrap()
+      dispatch(pushToast('Рецепт создан'))
       navigate(`/recipes/${created.id}`)
     } catch (apiError) {
       setError(getApiErrorMessage(apiError))

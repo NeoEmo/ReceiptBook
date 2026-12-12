@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { useDispatch } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDeleteRecipeMutation, useGetRecipeQuery } from '../api/recipesApi'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -6,6 +7,7 @@ import ErrorBanner from '../components/ErrorBanner'
 import Spinner from '../components/Spinner'
 import TagList from '../components/TagList'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
+import { pushToast } from '../features/toast/toastSlice'
 import { getApiErrorMessage } from '../utils/errors'
 import { formatDateTime, formatMinutes } from '../utils/format'
 import { cuisineLabels, difficultyLabels, labelOf } from '../utils/labels'
@@ -24,6 +26,7 @@ function MetaItem({ label, value }) {
 export default function RecipePage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const dispatch = useDispatch()
   const user = useCurrentUser()
   const [isConfirmOpen, setConfirmOpen] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -35,6 +38,7 @@ export default function RecipePage() {
 
     try {
       await deleteRecipe(id).unwrap()
+      dispatch(pushToast('Рецепт удалён'))
       navigate(`/books/${recipe.bookId}`, { replace: true })
     } catch (apiError) {
       setDeleteError(getApiErrorMessage(apiError))

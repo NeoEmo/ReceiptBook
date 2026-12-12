@@ -3,6 +3,7 @@ import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { selectAuthStatus, selectUser } from '../features/auth/authSlice'
 import { logoutSession } from '../features/auth/thunks'
 import ThemeToggle from '../features/theme/ThemeToggle'
+import ToastHost from './ToastHost'
 
 export default function Layout() {
   const status = useSelector(selectAuthStatus)
@@ -67,6 +68,8 @@ export default function Layout() {
       <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
         ReceiptBook — учебный проект
       </footer>
+
+      <ToastHost />
     </div>
   )
 }

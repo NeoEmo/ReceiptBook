@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDispatch } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCreateBookMutation, useGetBookQuery, useUpdateBookMutation } from '../api/booksApi'
 import EmptyState from '../components/EmptyState'
@@ -8,6 +9,7 @@ import SelectInput from '../components/SelectInput'
 import Spinner from '../components/Spinner'
 import TagPicker from '../components/TagPicker'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
+import { pushToast } from '../features/toast/toastSlice'
 import { getApiErrorMessage } from '../utils/errors'
 import { visibilityLabels } from '../utils/labels'
 import { buildPatch } from '../utils/patch'
@@ -37,6 +39,7 @@ export default function BookFormPage() {
   const { id } = useParams()
   const isEdit = Boolean(id)
   const navigate = useNavigate()
+  const dispatch = useDispatch()
   const user = useCurrentUser()
 
   const bookQuery = useGetBookQuery(id, { skip: !isEdit })
@@ -85,11 +88,13 @@ export default function BookFormPage() {
         }
 
         await updateBook({ id, ...patch }).unwrap()
+        dispatch(pushToast('Изменения сохранены'))
         navigate(`/books/${id}`)
         return
       }
 
       const created = await createBook(payload).unwrap()
+      dispatch(pushToast('Книга создана'))
       navigate(`/books/${created.id}`)
     } catch (apiError) {
       setError(getApiErrorMessage(apiError))
