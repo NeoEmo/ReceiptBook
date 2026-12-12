@@ -539,6 +539,107 @@ class ApiIntegrationTest {
 	}
 
 	/**
+	 * Проверяет, что ингредиенты рецепта обновляются на месте без конфликта уникальности.
+	 */
+	@Test
+	void patchRecipeIngredientsInPlace() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Ингредиенты");
+		long categoryId = firstCategoryId();
+		long firstIngredientId = createIngredient(token, "Сахар");
+		long secondIngredientId = createIngredient(token, "Соль");
+		long bookId = createBook(token, "Книга", "PUBLIC", tagId);
+		long recipeId =
+				read(createFullRecipe(token, bookId, categoryId, tagId, firstIngredientId)).get("id").asLong();
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/recipes/{id}", recipeId)
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"ingredients": [
+						{"ingredientId": %d, "amount": 0.5, "unit": "PIECE"}
+					]
+					}
+					"""
+		  	.formatted(firstIngredientId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients.length()").value(1))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients[0].ingredientId").value(firstIngredientId))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients[0].amount").value(0.5));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/recipes/{id}", recipeId)
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"ingredients": [
+						{"ingredientId": %d, "amount": 1.0, "unit": "GRAM"},
+						{"ingredientId": %d, "amount": 2.0, "unit": "GRAM"}
+					]
+					}
+					"""
+		  	.formatted(firstIngredientId, secondIngredientId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients.length()").value(2));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/recipes/{id}", recipeId)
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"ingredients": [
+						{"ingredientId": %d, "amount": 3.0, "unit": "GRAM"}
+					]
+					}
+					"""
+		  	.formatted(secondIngredientId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients.length()").value(1))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients[0].ingredientId").value(secondIngredientId));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.patch("/api/recipes/{id}", recipeId)
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("{\"ingredients\": []}")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.ingredients").isEmpty());
+	}
+
+	/**
+	 * Проверяет, что HEAD доступен там же, где публичный GET.
+	 */
+	@Test
+	void headRequestsArePublic() throws Exception {
+		mockMvc
+			.perform(MockMvcRequestBuilders.head("/api/books"))
+		 .andExpect(MockMvcResultMatchers.status().isOk());
+		mockMvc
+			.perform(MockMvcRequestBuilders.head("/api/tags"))
+		 .andExpect(MockMvcResultMatchers.status().isOk());
+		mockMvc
+			.perform(MockMvcRequestBuilders.head("/api/categories"))
+		 .andExpect(MockMvcResultMatchers.status().isOk());
+	}
+
+	/**
 	 * Проверяет, что OpenAPI-документ доступен без авторизации.
 	 */
 	@Test
