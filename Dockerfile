@@ -30,4 +30,7 @@ ENV SPRING_PROFILES_ACTIVE=local
 ENV SPRING_DATASOURCE_URL=jdbc:h2:file:/app/data/receiptbook;DB_CLOSE_ON_EXIT=FALSE
 VOLUME ["/app/data"]
 EXPOSE 8080
+# В образе нет curl/wget, поэтому проверяем порт и HTTP-статус через bash и /dev/tcp
+HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
+  CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/books HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
 ENTRYPOINT ["java", "-jar", "app.jar"]
