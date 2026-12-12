@@ -54,6 +54,7 @@
   - `description`, `sources`, `portions`, `calories`, `category` могут отсутствовать;
   - `difficulty`/`cuisine` — `UNKNOWN`, если не указаны;
   - `tags`, `steps`, `ingredients` — `[]`, если пусто.
+- `UserDTO` содержит `hasPassword`: `false` для passwordless-аккаунта Google.
 - Не выводить поля, которых нет в API: иконки, рейтинг, комментарии.
 
 ### Ошибки
@@ -126,6 +127,23 @@
   После успешной смены нужно попросить пользователя войти заново.
 - Повторное использование старого refresh-токена трактуется как компрометация:
   backend отзывает все сессии пользователя, все последующие refresh дают `401`.
+
+### Google-вход
+
+- `GET /api/auth/providers` — публичный.
+  - Если Google настроен: `{ "google": { "clientId": "..." } }`.
+  - Если нет: поле `google` отсутствует (`NON_NULL`), кнопку не показывать.
+- `POST /api/auth/google` с телом `{ "idToken": "..." }`:
+  - `200` — `TokenDTO` + refresh-cookie, как у обычного логина;
+  - `401` — токен невалиден, просрочен или email не подтверждён;
+  - `503` — Google-вход не настроен.
+- Backend сам проверяет подпись Google ID token, `iss`, `aud`, `exp` и `email_verified`.
+- Если аккаунт с таким verified email уже есть — Google привязывается к нему.
+- Иначе создаётся passwordless-пользователь: `hasPassword = false`.
+- Passwordless-пользователь может задать пароль через `PATCH /api/users/me` без
+  `currentPassword`; после этого `hasPassword = true`, а refresh-сессии отзываются.
+- Для реального входа в Google Cloud Console должны быть добавлены Authorized JavaScript origins:
+  `http://localhost:5173` и `http://localhost:8080`.
 
 ### CORS
 

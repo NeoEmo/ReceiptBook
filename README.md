@@ -152,6 +152,35 @@ curl -c cookies.txt -X POST http://localhost:8080/api/auth/login \
 При смене email или пароля все refresh-токены пользователя отзываются —
 после этого нужно войти заново.
 
+### Google-вход
+
+Google-вход включается переменной окружения:
+
+```bash
+GOOGLE_CLIENT_ID=921474526182-0l2pt9mbqebp3c76gm1i6q3inqut9t31.apps.googleusercontent.com
+```
+
+В Google Cloud Console у OAuth-клиента должны быть Authorized JavaScript origins:
+
+```text
+http://localhost:5173
+http://localhost:8080
+```
+
+Если переменная не задана:
+
+- `GET /api/auth/providers` не отдаёт `google`;
+- кнопка Google на фронте скрыта;
+- `POST /api/auth/google` отвечает `503`.
+
+API:
+
+- `GET /api/auth/providers` — публичный конфиг провайдеров;
+- `POST /api/auth/google` — обмен Google ID token на наш access JWT + refresh-cookie.
+
+Пользователь без пароля (`hasPassword = false`) может задать пароль через
+`PATCH /api/users/me` без `currentPassword`.
+
 ## Администратор
 
 - `local` — при первом запуске создаётся `admin@admin.com` / `admin`.
@@ -231,6 +260,8 @@ cd dist
 |---|---|---|
 | POST | `/api/users` | все |
 | POST | `/api/auth/login` | все |
+| GET | `/api/auth/providers` | все |
+| POST | `/api/auth/google` | все |
 | POST | `/api/auth/refresh` | все (по refresh-cookie) |
 | POST | `/api/auth/logout` | все (по refresh-cookie) |
 | GET | `/api/users/me` | авторизованный |

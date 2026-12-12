@@ -46,10 +46,19 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 #### `User`
 
 - `fullName`, `email` (уникальный), `passwordDigest`, `role`.
+- `passwordDigest` может быть `null` у passwordless-аккаунта Google.
 - `role`: `USER` / `ADMIN`.
 - Реализует `UserDetails`: `getUsername()` = email, `getPassword()` = `passwordDigest`.
 - `createdAt` / `updatedAt` заполняются JPA Auditing.
 - Автор книг и рецептов; обратных коллекций нет.
+
+#### `UserIdentity`
+
+- Связь пользователя с внешним провайдером: `user`, `provider`, `subject`.
+- `provider` — строка, сейчас `GOOGLE`.
+- `subject` — стабильный ID пользователя у провайдера.
+- Уникальная пара `(provider, subject)`.
+- Позволяет привязать Google к существующему аккаунту по verified email.
 
 #### `Book`
 
@@ -127,7 +136,8 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `UserService` — регистрация, профиль, обновление, проверка self/admin, отзыв сессий при смене credentials.
 - `AdminBootstrapService` — создание администратора, если его ещё нет.
 - `RefreshTokenService` — выдача, ротация, отзыв и очистка refresh-токенов.
-- `BookService` — CRUD, пагинация, фильтры, видимость, `recipeCount`.
+- `GoogleAuthService` — проверка Google ID token, привязка identity и создание passwordless-пользователя.
+- `BookService` — CRUD, пагинация, фильтры, видимость, пакетный `recipeCount`.
 - `RecipeService` — CRUD, вложенные шаги/ингредиенты, проверки категории/тегов/ингредиентов.
 - `CategoryService` — только чтение.
 - `TagService`, `IngredientService` — поиск и создание с проверкой дубликатов.
@@ -138,7 +148,8 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 
 - JWT RS256, access-токен на 15 минут.
 - Refresh-токен — случайная строка на 30 дней, хранится в `HttpOnly` cookie и в БД только как SHA-256 хеш.
-- Пароли — BCrypt.
+- Google ID token проверяется через публичные JWKS Google; проверяются `iss`, `aud`, `exp`, `email_verified`.
+- Пароли — BCrypt, политика 8–72 байта UTF-8.
 - Роли в claim `roles`, префикс `ROLE_`.
 - `SecurityConfig`: stateless, JWT resource server, публичные GET книг/рецептов/справочников,
   регистрация, логин, refresh и logout, Swagger; остальное требует аутентификации.
@@ -172,17 +183,20 @@ Recipe 1 ─── 0..* RecipeIngredient * ─── 1 Ingredient
 - `web` — PostgreSQL через переменные окружения.
 - JWT-ключи — `.secrets/`, генерируются `generateJwtKeys`.
 - Flyway подключён: отдельные наборы миграций для H2 и PostgreSQL, `ddl-auto: validate`.
+- PostgreSQL-миграции проверяются Testcontainers (`postgres:17-alpine`).
 
 ## Тесты
 
 - `ApiIntegrationTest` — H2, MockMvc: регистрация, логин, JWT, книги, рецепты, видимость, права,
   контракт обязательных/необязательных полей, PATCH-семантика, refresh-токены, админ-независимые проверки.
+- `GoogleAuthIntegrationTest` — Google-вход с мок-декодером: создание, привязка, unverified email, passwordless.
+- `AuthProvidersDisabledTest` — Google выключен без client id.
+- `OptimisticLockingTest` — конфликт `@Version`.
+- `PostgresMigrationTest` — PostgreSQL-миграции и `validate` через Testcontainers.
 - `ReceiptBookApplicationTests` — проверка контекста в профиле `test`.
 - `MigrationParityTest` — одинаковый набор версий миграций для H2 и PostgreSQL.
-- Testcontainers-конфигурация зарезервирована для будущих parity-тестов с PostgreSQL.
 
 ## Известные долги
 
-- N+1 при подсчёте рецептов и загрузке связей.
 - Нет со-авторов, предложений изменений и форков.
-- PostgreSQL-миграции пока не проверяются автоматически через Testcontainers.
+- Названия тегов приватных книг видны в публичном поиске (принято как ограничение).

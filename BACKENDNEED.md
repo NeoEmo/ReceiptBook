@@ -28,7 +28,11 @@
 - Временное решение на фронте: кнопка «Войти через Google» и обработчик GIS уже готовы, но включаются
   только по ответу `GET /api/auth/providers`; пока эндпоинта нет (404) — кнопка не отображается.
 - Приоритет: важно
-- Статус: открыто
+- Результат: реализовано. Добавлены `user_identities`, `GET /api/auth/providers`,
+  `POST /api/auth/google`, проверка Google ID token через JWKS, привязка к существующему
+  аккаунту по verified email, passwordless-пользователи и `hasPassword` в `UserDTO`.
+  Для реального входа нужен `GOOGLE_CLIENT_ID` и Authorized JavaScript origins в Google Cloud.
+- Статус: закрыто (2026-12-12)
 
 ## 2026-12-12 — PATCH рецепта с ингредиентами падает на уникальном индексе
 
