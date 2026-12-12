@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useGetBooksQuery } from '../api/booksApi'
-import BooksTable from '../components/BooksTable'
+import BooksList from '../components/BooksList'
 import EmptyState from '../components/EmptyState'
 import ErrorBanner from '../components/ErrorBanner'
-import Pagination from '../components/Pagination'
 import Spinner from '../components/Spinner'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
 import { usePageParam } from '../hooks/usePageParam'
@@ -42,15 +41,13 @@ export default function BooksPage() {
       {isLoading ? <Spinner /> : null}
 
       {!isLoading && !error && data?.items?.length ? (
-        <div className="table-wrap">
-          <BooksTable books={data.items} />
-          <Pagination
-            page={data.page}
-            totalPages={data.totalPages}
-            onChange={setPage}
-            disabled={isFetching}
-          />
-        </div>
+        <BooksList
+          books={data.items}
+          page={data.page}
+          totalPages={data.totalPages}
+          onPageChange={setPage}
+          isFetching={isFetching}
+        />
       ) : null}
 
       {!isLoading && !error && !data?.items?.length ? (

@@ -2,7 +2,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { useGetBooksQuery } from '../api/booksApi'
 import { useGetTagQuery } from '../api/dictionariesApi'
 import { useGetRecipesQuery } from '../api/recipesApi'
-import BooksTable from '../components/BooksTable'
+import BooksList from '../components/BooksList'
 import EmptyState from '../components/EmptyState'
 import ErrorBanner from '../components/ErrorBanner'
 import Pagination from '../components/Pagination'
@@ -103,15 +103,13 @@ function TagBooksTab({ tagId }) {
           <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
             {data.total} {plural(data.total, 'книга', 'книги', 'книг')} с этим тегом
           </p>
-          <div className="table-wrap">
-            <BooksTable books={data.items} />
-            <Pagination
-              page={data.page}
-              totalPages={data.totalPages}
-              onChange={setPage}
-              disabled={isFetching}
-            />
-          </div>
+          <BooksList
+            books={data.items}
+            page={data.page}
+            totalPages={data.totalPages}
+            onPageChange={setPage}
+            isFetching={isFetching}
+          />
         </>
       ) : null}
 

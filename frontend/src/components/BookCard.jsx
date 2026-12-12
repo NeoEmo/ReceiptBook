@@ -1,0 +1,37 @@
+import { Link } from 'react-router-dom'
+import { formatDateTime, plural } from '../utils/format'
+import { labelOf, visibilityLabels } from '../utils/labels'
+import TagList from './TagList'
+
+/**
+ * Карточка книги для узких экранов: заменяет таблицу, чтобы не было горизонтального скролла.
+ * @param {{book: object}} props
+ */
+export default function BookCard({ book }) {
+  return (
+    <article className="card card-hover">
+      <div className="card-body space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <Link to={`/books/${book.id}`} className="font-semibold">
+            {book.title}
+          </Link>
+          <span className="badge shrink-0">{labelOf(visibilityLabels, book.visibility)}</span>
+        </div>
+
+        {book.description ? (
+          <p className="line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
+            {book.description}
+          </p>
+        ) : null}
+
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {book.authorName || '—'} · {book.recipeCount}{' '}
+          {plural(book.recipeCount, 'рецепт', 'рецепта', 'рецептов')} ·{' '}
+          {formatDateTime(book.createdAt)}
+        </p>
+
+        {book.tags?.length ? <TagList tags={book.tags} tab="books" /> : null}
+      </div>
+    </article>
+  )
+}
