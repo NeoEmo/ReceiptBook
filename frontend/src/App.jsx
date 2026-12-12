@@ -6,6 +6,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import { selectAuthStatus } from './features/auth/authSlice'
 import { bootstrapSession } from './features/auth/thunks'
 import BookPage from './pages/BookPage'
+import BookFormPage from './pages/BookFormPage'
 import BooksPage from './pages/BooksPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -35,6 +36,8 @@ export default function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route element={<ProtectedRoute />}>
+          <Route path="books/new" element={<BookFormPage />} />
+          <Route path="books/:id/edit" element={<BookFormPage />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

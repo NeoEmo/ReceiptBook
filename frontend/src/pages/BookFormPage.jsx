@@ -1,0 +1,210 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useCreateBookMutation, useGetBookQuery, useUpdateBookMutation } from '../api/booksApi'
+import EmptyState from '../components/EmptyState'
+import ErrorBanner from '../components/ErrorBanner'
+import FormField from '../components/FormField'
+import Spinner from '../components/Spinner'
+import TagPicker from '../components/TagPicker'
+import { useCurrentUser } from '../features/auth/useCurrentUser'
+import { getApiErrorMessage } from '../utils/errors'
+import { visibilityLabels } from '../utils/labels'
+import { buildPatch } from '../utils/patch'
+import { canEdit } from '../utils/permissions'
+
+const EMPTY_BOOK = { title: '', description: '', visibility: 'PUBLIC', tags: [] }
+
+function toForm(book) {
+  return {
+    title: book.title ?? '',
+    description: book.description ?? '',
+    visibility: book.visibility ?? 'PUBLIC',
+    tags: book.tags ?? [],
+  }
+}
+
+function toPayload(form) {
+  return {
+    title: form.title.trim(),
+    description: form.description.trim() || null,
+    visibility: form.visibility,
+    tagIds: form.tags.map((tag) => tag.id),
+  }
+}
+
+export default function BookFormPage() {
+  const { id } = useParams()
+  const isEdit = Boolean(id)
+  const navigate = useNavigate()
+  const user = useCurrentUser()
+
+  const bookQuery = useGetBookQuery(id, { skip: !isEdit })
+  const [createBook, { isLoading: isCreating }] = useCreateBookMutation()
+  const [updateBook, { isLoading: isUpdating }] = useUpdateBookMutation()
+
+  const book = bookQuery.data
+  const [form, setForm] = useState(EMPTY_BOOK)
+  const [initial, setInitial] = useState(EMPTY_BOOK)
+  const [loaded, setLoaded] = useState(!isEdit)
+  const [error, setError] = useState('')
+
+  // данные книги приходят асинхронно — заполняем форму один раз
+  if (isEdit && book && !loaded) {
+    const next = toForm(book)
+    setForm(next)
+    setInitial(next)
+    setLoaded(true)
+  }
+
+  const change = (field) => (event) => {
+    setForm((previous) => ({ ...previous, [field]: event.target.value }))
+  }
+
+  const heading = isEdit ? 'Редактировать книгу' : 'Новая книга'
+  const isSaving = isCreating || isUpdating
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setError('')
+
+    if (!form.title.trim()) {
+      setError('Название не может быть пустым')
+      return
+    }
+
+    const payload = toPayload(form)
+
+    try {
+      if (isEdit) {
+        const patch = buildPatch(toPayload(initial), payload)
+
+        if (!Object.keys(patch).length) {
+          navigate(`/books/${id}`)
+          return
+        }
+
+        await updateBook({ id, ...patch }).unwrap()
+        navigate(`/books/${id}`)
+        return
+      }
+
+      const created = await createBook(payload).unwrap()
+      navigate(`/books/${created.id}`)
+    } catch (apiError) {
+      setError(getApiErrorMessage(apiError))
+    }
+  }
+
+  if (isEdit && bookQuery.isLoading) {
+    return <Spinner />
+  }
+
+  if (isEdit && bookQuery.error) {
+    return (
+      <div>
+        <ErrorBanner error={bookQuery.error} onRetry={bookQuery.refetch} />
+        <Link to="/" className="btn btn-secondary">
+          Все книги
+        </Link>
+      </div>
+    )
+  }
+
+  if (isEdit && book && !canEdit(book, user)) {
+    return (
+      <div className="card">
+        <EmptyState
+          title="Недостаточно прав"
+          description="Редактировать книгу может только её автор или администратор."
+          action={
+            <Link to={`/books/${id}`} className="btn btn-secondary">
+              К книге
+            </Link>
+          }
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-2xl">
+      <nav className="mb-3 flex flex-wrap items-center gap-1 text-sm text-slate-500 dark:text-slate-400">
+        <Link to="/">Книги</Link>
+        {isEdit && book ? (
+          <>
+            <span aria-hidden="true">/</span>
+            <Link to={`/books/${id}`}>{book.title}</Link>
+          </>
+        ) : null}
+        <span aria-hidden="true">/</span>
+        <span className="text-slate-700 dark:text-slate-300">{heading}</span>
+      </nav>
+
+      <div className="card">
+        <form className="card-body space-y-5" onSubmit={handleSubmit} noValidate>
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{heading}</h1>
+
+          <FormField label="Название" htmlFor="book-title">
+            <input
+              id="book-title"
+              className="input"
+              type="text"
+              value={form.title}
+              onChange={change('title')}
+            />
+          </FormField>
+
+          <FormField label="Описание" htmlFor="book-description">
+            <textarea
+              id="book-description"
+              className="input"
+              rows={4}
+              value={form.description}
+              onChange={change('description')}
+            />
+          </FormField>
+
+          <FormField label="Видимость" htmlFor="book-visibility">
+            <select
+              id="book-visibility"
+              className="input"
+              value={form.visibility}
+              onChange={change('visibility')}
+            >
+              {Object.entries(visibilityLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField label="Теги" htmlFor="book-tags">
+            <TagPicker
+              value={form.tags}
+              onChange={(tags) => setForm((previous) => ({ ...previous, tags }))}
+            />
+          </FormField>
+
+          {error ? (
+            <p
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+            >
+              {error}
+            </p>
+          ) : null}
+
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="btn btn-primary" disabled={isSaving}>
+              {isSaving ? 'Сохраняем…' : isEdit ? 'Сохранить' : 'Создать книгу'}
+            </button>
+            <Link to={isEdit ? `/books/${id}` : '/'} className="btn btn-secondary">
+              Отмена
+            </Link>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
