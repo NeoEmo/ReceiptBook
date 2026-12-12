@@ -416,7 +416,7 @@
 - ✅ Зафиксировать контракт полей Book/Recipe (см. 3.7).
 - ✅ `PasswordPolicy` + `@ValidPassword`: 8–72 байта UTF-8, без требований к сложности.
 - ✅ Email-стратегия: нормализация в коде + обычный unique-индекс.
-- ⬜ Реализовать админ-CRUD категорий (этап 4).
+- ✅ Админ-CRUD категорий перенесён в Stage 4.
 - ✅ `portions`/`calories` → `Integer`.
 - ✅ `difficulty`/`cuisine` default `UNKNOWN` и в маппере, а не только в модели.
 - ✅ `MAX_SEARCH_LIMIT`; `SearchLimits`; `Math.clamp` в Tag/Ingredient.
