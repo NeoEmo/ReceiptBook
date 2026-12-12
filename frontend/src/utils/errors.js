@@ -125,6 +125,26 @@ function normalizeDetails(details) {
   return []
 }
 
+/**
+ * Достаёт серверные ошибки по полям из ответа 400.
+ * Ключи — пути вида `title`, `portions`, `ingredients[0].amount`.
+ * @param {object} error ошибка RTK Query
+ * @returns {Record<string, string>|null} карта ошибок или null
+ */
+export function getFieldErrors(error) {
+  const fieldErrors = error?.data?.fieldErrors
+
+  if (!fieldErrors || typeof fieldErrors !== 'object') {
+    return null
+  }
+
+  const entries = Object.entries(fieldErrors).filter(
+    ([path, message]) => typeof path === 'string' && typeof message === 'string' && message.trim(),
+  )
+
+  return entries.length ? Object.fromEntries(entries) : null
+}
+
 export function getApiErrorMessage(error, fallback = '') {
   if (!error) {
     return fallback

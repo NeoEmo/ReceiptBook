@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getApiErrorMessage } from './errors'
+import { getApiErrorMessage, getFieldErrors } from './errors'
 
 describe('getApiErrorMessage', () => {
   it('возвращает пустую строку без ошибки', () => {
@@ -51,5 +51,35 @@ describe('getApiErrorMessage', () => {
     expect(getApiErrorMessage({ status: 400, data: { message: 'Something specific' } })).toBe(
       'Something specific',
     )
+  })
+})
+
+describe('getFieldErrors', () => {
+  it('возвращает карту серверных ошибок по полям', () => {
+    const error = {
+      status: 400,
+      data: {
+        message: 'Invalid request data',
+        fieldErrors: {
+          portions: 'Порции — целое число от 1',
+          'ingredients[0].amount': 'Ingredient amount must be positive',
+        },
+      },
+    }
+
+    expect(getFieldErrors(error)).toEqual({
+      portions: 'Порции — целое число от 1',
+      'ingredients[0].amount': 'Ingredient amount must be positive',
+    })
+  })
+
+  it('возвращает null, если fieldErrors нет', () => {
+    expect(getFieldErrors({ status: 400, data: { message: 'x' } })).toBeNull()
+    expect(getFieldErrors(null)).toBeNull()
+    expect(getFieldErrors({ status: 500, data: 'oops' })).toBeNull()
+  })
+
+  it('отбрасывает пустые сообщения', () => {
+    expect(getFieldErrors({ status: 400, data: { fieldErrors: { title: '   ' } } })).toBeNull()
   })
 })

@@ -20,11 +20,16 @@ function ChevronIcon() {
  * чтобы вид совпадал в Chrome/Edge, Safari и Firefox. Мобильные пикеры не меняются.
  * @param {object} props
  * @param {string} [props.className] классы обёртки (ширина и т.п.)
+ * @param {boolean} [props.invalid] подсветить поле как ошибочное
  */
-export default function SelectInput({ className = '', children, ...rest }) {
+export default function SelectInput({ className = '', invalid = false, children, ...rest }) {
   return (
     <div className={`relative ${className}`}>
-      <select className="input appearance-none pr-10" {...rest}>
+      <select
+        className={`input appearance-none pr-10 ${invalid ? 'input-invalid' : ''}`}
+        aria-invalid={invalid || undefined}
+        {...rest}
+      >
         {children}
       </select>
       <ChevronIcon />

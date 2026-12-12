@@ -1,11 +1,20 @@
 /**
- * Редактировать запись может её автор или администратор.
- * @param {{authorId?: number}|null|undefined} entity книга или рецепт
+ * Права приходят с сервера в DTO (`canEdit`, `canDelete`, `canManageCollaborators`),
+ * поэтому UI доверяет им, а локальную проверку использует только как запасной вариант.
+ * @param {{canEdit?: boolean, authorId?: number}|null|undefined} entity книга или рецепт
  * @param {{id: number, role: string}|null|undefined} user текущий пользователь
  * @returns {boolean}
  */
 export function canEdit(entity, user) {
-  if (!entity || !user) {
+  if (!entity) {
+    return false
+  }
+
+  if (typeof entity.canEdit === 'boolean') {
+    return entity.canEdit
+  }
+
+  if (!user) {
     return false
   }
 
@@ -14,4 +23,31 @@ export function canEdit(entity, user) {
   }
 
   return entity.authorId != null && entity.authorId === user.id
+}
+
+/**
+ * Можно ли удалить запись. Флаг с сервера в приоритете, иначе — как `canEdit`.
+ * @param {{canDelete?: boolean, canEdit?: boolean, authorId?: number}|null|undefined} entity
+ * @param {{id: number, role: string}|null|undefined} user
+ * @returns {boolean}
+ */
+export function canDelete(entity, user) {
+  if (!entity) {
+    return false
+  }
+
+  if (typeof entity.canDelete === 'boolean') {
+    return entity.canDelete
+  }
+
+  return canEdit(entity, user)
+}
+
+/**
+ * Может ли пользователь управлять со-авторами книги.
+ * @param {{canManageCollaborators?: boolean}|null|undefined} book
+ * @returns {boolean}
+ */
+export function canManageCollaborators(book) {
+  return Boolean(book?.canManageCollaborators)
 }

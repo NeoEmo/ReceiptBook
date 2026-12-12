@@ -17,6 +17,19 @@ export function parseDecimal(value) {
     return null
   }
 
+  // «1/2» или «3/4» — как часто пишут в кулинарных рецептах
+  const fraction = normalized.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/)
+
+  if (fraction) {
+    const denominator = Number(fraction[2])
+
+    if (denominator === 0) {
+      return Number.NaN
+    }
+
+    return Number(fraction[1]) / denominator
+  }
+
   const parsed = Number(normalized)
 
   return Number.isFinite(parsed) ? parsed : Number.NaN

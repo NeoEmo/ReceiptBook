@@ -103,37 +103,43 @@ export function recipeFormToPayload(form, bookId = null) {
 }
 
 /**
- * Проверяет форму перед отправкой.
+ * Проверяет форму перед отправкой и возвращает ошибки по полям.
  * @param {object} form состояние формы
- * @returns {string} текст ошибки или пустая строка
+ * @returns {{fields: Record<string, string>, ingredients: Record<string, string>}}
  */
 export function validateRecipeForm(form) {
+  const errors = { fields: {}, ingredients: {}, steps: {} }
+
   if (!form.title.trim()) {
-    return 'Название не может быть пустым'
+    errors.fields.title = 'Укажите название'
   }
 
   const time = parseInteger(form.time)
 
   if (time === null || Number.isNaN(time) || time < 1) {
-    return 'Укажите время приготовления в минутах (целое число от 1)'
+    errors.fields.time = 'Целое число минут, не меньше 1'
   }
 
   const portions = parseInteger(form.portions)
 
   if (portions !== null && (Number.isNaN(portions) || portions < 1)) {
-    return 'Порции — целое число от 1'
+    errors.fields.portions = 'Целое число от 1 или оставьте поле пустым'
   }
 
   const calories = parseInteger(form.calories)
 
   if (calories !== null && (Number.isNaN(calories) || calories < 0)) {
-    return 'Калории — целое число от 0'
+    errors.fields.calories = 'Целое число от 0 или оставьте поле пустым'
   }
 
   for (const ingredient of form.ingredients) {
+    const typedName = String(ingredient.name ?? '').trim()
+    const typedAmount = String(ingredient.amount ?? '').trim()
+
     if (!ingredient.ingredientId) {
-      if (String(ingredient.amount).trim() !== '') {
-        return 'Выберите ингредиент из списка или удалите строку'
+      if (typedName || typedAmount) {
+        errors.ingredients[ingredient.key] =
+          'Выберите ингредиент из списка, создайте новый или удалите строку'
       }
       continue
     }
@@ -141,15 +147,71 @@ export function validateRecipeForm(form) {
     const amount = parseDecimal(ingredient.amount)
 
     if (amount === null || Number.isNaN(amount) || amount <= 0) {
-      return `Укажите количество для ингредиента «${ingredient.name || 'без названия'}»`
+      errors.ingredients[ingredient.key] = 'Укажите количество'
+      continue
     }
 
     if (!ingredient.unit) {
-      return `Выберите единицу измерения для ингредиента «${ingredient.name || 'без названия'}»`
+      errors.ingredients[ingredient.key] = 'Выберите единицу измерения'
     }
   }
 
-  return ''
+  return errors
+}
+
+/**
+ * Есть ли в результате валидации хотя бы одна ошибка.
+ * @param {{fields: object, ingredients: object}} errors
+ * @returns {boolean}
+ */
+export function hasRecipeErrors(errors) {
+  return Object.keys(errors.fields).length > 0 || Object.keys(errors.ingredients).length > 0
+}
+
+/**
+ * Раскладывает серверные `fieldErrors` по полям формы.
+ * Ключи приходят путями: `title`, `bookId`, `ingredients[0].amount`, `steps[0].description`.
+ * @param {Record<string, string>} fieldErrors карта ошибок с сервера
+ * @param {object} form текущее состояние формы (нужно для ключей строк)
+ * @returns {{fields: object, ingredients: object, steps: object}}
+ */
+export function mapRecipeFieldErrors(fieldErrors, form) {
+  const errors = { fields: {}, ingredients: {}, steps: {} }
+
+  Object.entries(fieldErrors ?? {}).forEach(([path, message]) => {
+    if (path === 'bookId') {
+      errors.fields.book = message
+      return
+    }
+
+    if (['title', 'time', 'portions', 'calories', 'description', 'sources'].includes(path)) {
+      errors.fields[path] = message
+      return
+    }
+
+    const ingredientMatch = path.match(/^ingredients\[(\d+)\]\.(\w+)$/)
+
+    if (ingredientMatch) {
+      const row = form.ingredients[Number(ingredientMatch[1])]
+
+      if (row) {
+        errors.ingredients[row.key] = message
+      }
+      return
+    }
+
+    const stepMatch = path.match(/^steps\[(\d+)\]\.description$/)
+
+    if (stepMatch) {
+      const row = form.steps[Number(stepMatch[1])]
+
+      if (row) {
+        errors.steps[row.key] = message
+      }
+    }
+  })
+
+  return errors
 }
 
 /**

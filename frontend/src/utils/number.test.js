@@ -25,6 +25,16 @@ describe('parseDecimal', () => {
     expect(parseDecimal(undefined)).toBeNull()
   })
 
+  it('понимает простые дроби', () => {
+    expect(parseDecimal('1/2')).toBe(0.5)
+    expect(parseDecimal('3/4')).toBe(0.75)
+    expect(parseDecimal('1,5/3')).toBe(0.5)
+  })
+
+  it('не делит на ноль', () => {
+    expect(parseDecimal('1/0')).toBeNaN()
+  })
+
   it('возвращает NaN для мусора', () => {
     expect(parseDecimal('abc')).toBeNaN()
     expect(parseDecimal('0,5 кг')).toBeNaN()

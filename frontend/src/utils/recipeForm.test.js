@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   emptyIngredientRow,
   emptyRecipeForm,
+  hasRecipeErrors,
+  mapRecipeFieldErrors,
   moveItem,
   recipeFormToPayload,
   recipeToForm,
@@ -92,57 +94,82 @@ describe('validateRecipeForm', () => {
   }
 
   it('пропускает корректную форму', () => {
-    expect(validateRecipeForm(validForm())).toBe('')
+    expect(hasRecipeErrors(validateRecipeForm(validForm()))).toBe(false)
   })
 
   it('требует название', () => {
     const form = validForm()
     form.title = '   '
 
-    expect(validateRecipeForm(form)).toContain('Название')
+    expect(validateRecipeForm(form).fields.title).toBeTruthy()
   })
 
   it('требует целое время не меньше минуты', () => {
     const form = validForm()
+
     form.time = '0'
-    expect(validateRecipeForm(form)).toContain('время')
+    expect(validateRecipeForm(form).fields.time).toBeTruthy()
 
     form.time = '1.5'
-    expect(validateRecipeForm(form)).toContain('время')
+    expect(validateRecipeForm(form).fields.time).toBeTruthy()
 
     form.time = ''
-    expect(validateRecipeForm(form)).toContain('время')
+    expect(validateRecipeForm(form).fields.time).toBeTruthy()
   })
 
   it('проверяет порции и калории', () => {
     const form = validForm()
     form.portions = '0'
-    expect(validateRecipeForm(form)).toContain('Порции')
+    expect(validateRecipeForm(form).fields.portions).toBeTruthy()
 
     form.portions = ''
     form.calories = '-5'
-    expect(validateRecipeForm(form)).toContain('Калории')
+    expect(validateRecipeForm(form).fields.calories).toBeTruthy()
   })
 
   it('требует количество для выбранного ингредиента', () => {
     const form = validForm()
     form.ingredients = [{ key: 'a', ingredientId: 7, name: 'Мука', amount: '', unit: 'GRAM' }]
 
-    expect(validateRecipeForm(form)).toContain('Мука')
+    expect(validateRecipeForm(form).ingredients.a).toContain('количество')
+  })
+
+  it('ругается на текст без выбранного ингредиента', () => {
+    const form = validForm()
+    form.ingredients = [{ key: 'a', ingredientId: null, name: 'Ванилин', amount: '', unit: 'GRAM' }]
+
+    expect(validateRecipeForm(form).ingredients.a).toContain('Выберите ингредиент')
   })
 
   it('ругается на количество без выбранного ингредиента', () => {
     const form = validForm()
     form.ingredients = [{ key: 'a', ingredientId: null, name: '', amount: '10', unit: 'GRAM' }]
 
-    expect(validateRecipeForm(form)).toContain('Выберите ингредиент')
+    expect(validateRecipeForm(form).ingredients.a).toContain('Выберите ингредиент')
+  })
+
+  it('пропускает полностью пустую строку ингредиента', () => {
+    const form = validForm()
+    form.ingredients = [{ key: 'a', ingredientId: null, name: '', amount: '', unit: 'GRAM' }]
+
+    expect(validateRecipeForm(form).ingredients.a).toBeUndefined()
   })
 
   it('принимает дробное количество с запятой', () => {
     const form = validForm()
     form.ingredients = [{ key: 'a', ingredientId: 7, name: 'Сахар', amount: '0,5', unit: 'TEASPOON' }]
 
-    expect(validateRecipeForm(form)).toBe('')
+    expect(hasRecipeErrors(validateRecipeForm(form))).toBe(false)
+    expect(recipeFormToPayload(form).ingredients).toEqual([
+      { ingredientId: 7, amount: 0.5, unit: 'TEASPOON' },
+    ])
+  })
+
+  it('принимает простое дробное количество «1/2»', () => {
+    const form = validForm()
+    form.ingredients = [{ key: 'a', ingredientId: 7, name: 'Соль', amount: '1/2', unit: 'TEASPOON' }]
+
+    expect(hasRecipeErrors(validateRecipeForm(form))).toBe(false)
     expect(recipeFormToPayload(form).ingredients).toEqual([
       { ingredientId: 7, amount: 0.5, unit: 'TEASPOON' },
     ])
@@ -152,14 +179,69 @@ describe('validateRecipeForm', () => {
     const form = validForm()
     form.time = '1,5'
 
-    expect(validateRecipeForm(form)).toContain('время')
+    expect(validateRecipeForm(form).fields.time).toBeTruthy()
   })
 
   it('требует единицу измерения', () => {
     const form = validForm()
     form.ingredients = [{ key: 'a', ingredientId: 7, name: 'Мука', amount: '10', unit: '' }]
 
-    expect(validateRecipeForm(form)).toContain('единицу измерения')
+    expect(validateRecipeForm(form).ingredients.a).toContain('единицу')
+  })
+
+  it('hasRecipeErrors учитывает и поля, и ингредиенты', () => {
+    expect(hasRecipeErrors({ fields: {}, ingredients: {} })).toBe(false)
+    expect(hasRecipeErrors({ fields: { title: 'x' }, ingredients: {} })).toBe(true)
+    expect(hasRecipeErrors({ fields: {}, ingredients: { a: 'x' } })).toBe(true)
+  })
+})
+
+describe('mapRecipeFieldErrors', () => {
+  const form = {
+    ingredients: [
+      { key: 'i1', ingredientId: 1, name: 'Мука', amount: '1', unit: 'GRAM' },
+      { key: 'i2', ingredientId: 2, name: 'Соль', amount: '1', unit: 'GRAM' },
+    ],
+    steps: [{ key: 's1', description: 'Смешать' }],
+  }
+
+  it('раскладывает простые поля и bookId', () => {
+    const errors = mapRecipeFieldErrors(
+      { title: 'Укажите название', portions: 'Порции', bookId: 'Нужна книга' },
+      form,
+    )
+
+    expect(errors.fields).toEqual({
+      title: 'Укажите название',
+      portions: 'Порции',
+      book: 'Нужна книга',
+    })
+  })
+
+  it('привязывает ошибки ингредиентов к ключам строк', () => {
+    const errors = mapRecipeFieldErrors(
+      {
+        'ingredients[1].amount': 'Ingredient amount must be positive',
+        'ingredients[0].unit': 'Единица обязательна',
+      },
+      form,
+    )
+
+    expect(errors.ingredients).toEqual({
+      i2: 'Ingredient amount must be positive',
+      i1: 'Единица обязательна',
+    })
+  })
+
+  it('привязывает ошибки шагов и игнорирует неизвестные пути', () => {
+    const errors = mapRecipeFieldErrors(
+      { 'steps[0].description': 'Шаг обязателен', somethingElse: 'x', 'ingredients[9].amount': 'y' },
+      form,
+    )
+
+    expect(errors.steps).toEqual({ s1: 'Шаг обязателен' })
+    expect(errors.ingredients).toEqual({})
+    expect(errors.fields).toEqual({})
   })
 })
 
