@@ -640,6 +640,125 @@ class ApiIntegrationTest {
 	}
 
 	/**
+	 * Проверяет, что регистрация отклоняет слишком короткий и слишком длинный пароль.
+	 */
+	@Test
+	void registrationRejectsWeakPasswords() throws Exception {
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/users")
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"fullName": "Слабый пароль",
+					"email": "%s",
+					"password": "short"
+					}
+					"""
+		  	.formatted(uniqueEmail())
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/users")
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"fullName": "Длинный пароль",
+					"email": "%s",
+					"password": "%s"
+					}
+					"""
+		  	.formatted(uniqueEmail(), "a".repeat(73))
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+	}
+
+	/**
+	 * Проверяет пагинацию и сортировку книг.
+	 */
+	@Test
+	void bookPaginationAndSorting() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Пагинация книг");
+		createBook(token, "Альфа", "PUBLIC", tagId);
+		createBook(token, "Бета", "PUBLIC", tagId);
+		createBook(token, "Гамма", "PUBLIC", tagId);
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.get("/api/books")
+		  .param("page", "1")
+		  .param("size", "2")
+		  .param("sort", "title,asc")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.total").value(3))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.totalPages").value(2))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items.length()").value(2))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items[0].title").value("Альфа"))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items[1].title").value("Бета"));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.get("/api/books")
+		  .param("page", "2")
+		  .param("size", "2")
+		  .param("sort", "title,asc")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items.length()").value(1))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items[0].title").value("Гамма"));
+	}
+
+	/**
+	 * Проверяет пагинацию и сортировку рецептов.
+	 */
+	@Test
+	void recipePaginationAndSorting() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Пагинация рецептов");
+		long bookId = createBook(token, "Книга", "PUBLIC", tagId);
+		createRecipe(token, bookId, "Альфа");
+		createRecipe(token, bookId, "Бета");
+		createRecipe(token, bookId, "Гамма");
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.get("/api/recipes")
+		  .param("bookId", String.valueOf(bookId))
+		  .param("page", "1")
+		  .param("size", "2")
+		  .param("sort", "title,asc")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.total").value(3))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.totalPages").value(2))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items.length()").value(2))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items[0].title").value("Альфа"))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items[1].title").value("Бета"));
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.get("/api/recipes")
+		  .param("bookId", String.valueOf(bookId))
+		  .param("page", "2")
+		  .param("size", "2")
+		  .param("sort", "title,asc")
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isOk())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items.length()").value(1))
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.items[0].title").value("Гамма"));
+	}
+
+	/**
 	 * Проверяет, что OpenAPI-документ доступен без авторизации.
 	 */
 	@Test
@@ -936,6 +1055,35 @@ class ApiIntegrationTest {
 					}
 					"""
 		  	.formatted(title, visibility, tagId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isCreated())
+		 .andReturn();
+		return read(result).get("id").asLong();
+	}
+
+	/**
+	 * Создаёт минимальный рецепт и возвращает его идентификатор.
+	 *
+	 * @param token JWT авторизованного пользователя
+	 * @param bookId идентификатор книги
+	 * @param title название рецепта
+	 * @return идентификатор рецепта
+	 */
+	private long createRecipe(String token, long bookId, String title) throws Exception {
+		MvcResult result = mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"title": "%s",
+					"time": 30,
+					"bookId": %d
+					}
+					"""
+		  	.formatted(title, bookId)
 		  )
 		 )
 		 .andExpect(MockMvcResultMatchers.status().isCreated())
