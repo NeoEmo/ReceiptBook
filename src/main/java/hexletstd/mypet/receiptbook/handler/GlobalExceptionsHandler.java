@@ -2,11 +2,13 @@ package hexletstd.mypet.receiptbook.handler;
 
 import hexletstd.mypet.receiptbook.exceptions.BadRequestException;
 import hexletstd.mypet.receiptbook.exceptions.ConflictException;
+import hexletstd.mypet.receiptbook.exceptions.FieldValidationException;
 import hexletstd.mypet.receiptbook.exceptions.ForbiddenException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceAlreadyExistsException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
 import hexletstd.mypet.receiptbook.exceptions.ServiceUnavailableException;
 import hexletstd.mypet.receiptbook.exceptions.UnauthorizedException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import tools.jackson.core.JacksonException;
 
 @RestControllerAdvice
 @Slf4j
@@ -58,7 +61,10 @@ public class GlobalExceptionsHandler {
 	}
 
 	@ExceptionHandler(BadRequestException.class)
-	public ResponseEntity<Map<String, String>> handleBadRequestException(BadRequestException e) {
+	public ResponseEntity<Map<String, Object>> handleBadRequestException(BadRequestException e) {
+		if (e instanceof FieldValidationException validationException) {
+			return validationResponse(validationException.getFieldErrors());
+		}
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
 	}
 
@@ -68,26 +74,28 @@ public class GlobalExceptionsHandler {
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
-	public ResponseEntity<Map<String, String>> handleMethodArgumentNotValidException(
+	public ResponseEntity<Map<String, Object>> handleMethodArgumentNotValidException(
 			MethodArgumentNotValidException e
 	) {
-		var details = e
+		Map<String, String> fieldErrors = new LinkedHashMap<>();
+		e
 			.getBindingResult()
 		 .getFieldErrors()
-		 .stream()
-		 .map(error -> error.getField() + ": " + error.getDefaultMessage())
-		 .toList();
+		 .forEach(error -> fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
 
-		log.warn("Validation failed: {}", details);
-		return ResponseEntity
-			.status(HttpStatus.BAD_REQUEST)
-		 .body(Map.of("message", "Invalid request data", "details", details.toString()));
+		log.warn("Validation failed: {}", fieldErrors);
+		return validationResponse(fieldErrors);
 	}
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)
-	public ResponseEntity<Map<String, String>> handleHttpMessageNotReadableException(
+	public ResponseEntity<Map<String, Object>> handleHttpMessageNotReadableException(
 			HttpMessageNotReadableException e
 	) {
+		JacksonException jacksonException = findJacksonException(e);
+		String path = jacksonException == null ? "" : jsonPath(jacksonException);
+		if (!path.isBlank()) {
+			return validationResponse(Map.of(path, "Invalid value"));
+		}
 		return ResponseEntity
 			.status(HttpStatus.BAD_REQUEST)
 		 .body(Map.of("message", "Malformed request body"));
@@ -101,29 +109,29 @@ public class GlobalExceptionsHandler {
 	}
 
 	@ExceptionHandler(BindException.class)
-	public ResponseEntity<Map<String, String>> handleBindException(BindException e) {
-		var details = e
+	public ResponseEntity<Map<String, Object>> handleBindException(BindException e) {
+		Map<String, String> fieldErrors = new LinkedHashMap<>();
+		e
 			.getBindingResult()
 		 .getFieldErrors()
-		 .stream()
-		 .map(error -> error.getField() + ": " + error.getDefaultMessage())
-		 .toList();
-		return badRequest("Invalid request parameters", details);
+		 .forEach(error -> fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
+		return validationResponse(fieldErrors);
 	}
 
 	@ExceptionHandler(HandlerMethodValidationException.class)
-	public ResponseEntity<Map<String, String>> handleHandlerMethodValidationException(
+	public ResponseEntity<Map<String, Object>> handleHandlerMethodValidationException(
 			HandlerMethodValidationException e
 	) {
-		var details = e
+		Map<String, String> fieldErrors = new LinkedHashMap<>();
+		e
 			.getParameterValidationResults()
-		 .stream()
-		 .flatMap(result -> result
+		 .forEach(result -> result
 		 	.getResolvableErrors()
-		  .stream()
-		  .map(error -> result.getMethodParameter().getParameterName() + ": " + error.getDefaultMessage()))
-		 .toList();
-		return badRequest("Invalid request parameters", details);
+		  .forEach(error -> fieldErrors.putIfAbsent(
+				  result.getMethodParameter().getParameterName(),
+				  error.getDefaultMessage()
+		  )));
+		return validationResponse(fieldErrors);
 	}
 
 	@ExceptionHandler(MissingServletRequestParameterException.class)
@@ -174,9 +182,41 @@ public class GlobalExceptionsHandler {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", message));
 	}
 
-	private ResponseEntity<Map<String, String>> badRequest(String message, List<String> details) {
+	private ResponseEntity<Map<String, Object>> validationResponse(Map<String, String> fieldErrors) {
+		List<String> details =
+				fieldErrors
+			.entrySet()
+		 .stream()
+		 .map(entry -> entry.getKey() + ": " + entry.getValue())
+		 .toList();
 		return ResponseEntity
 			.status(HttpStatus.BAD_REQUEST)
-		 .body(Map.of("message", message, "details", details.toString()));
+		 .body(Map.of("message", "Invalid request data", "details", details, "fieldErrors", fieldErrors));
+	}
+
+	private JacksonException findJacksonException(Throwable throwable) {
+		Throwable cause = throwable;
+		while (cause != null) {
+			if (cause instanceof JacksonException jacksonException) {
+				return jacksonException;
+			}
+			cause = cause.getCause();
+		}
+		return null;
+	}
+
+	private String jsonPath(JacksonException exception) {
+		StringBuilder path = new StringBuilder();
+		for (var reference : exception.getPath()) {
+			if (reference.getPropertyName() != null) {
+				if (path.length() > 0) {
+					path.append('.');
+				}
+				path.append(reference.getPropertyName());
+			} else if (reference.getIndex() >= 0) {
+				path.append('[').append(reference.getIndex()).append(']');
+			}
+		}
+		return path.toString();
 	}
 }

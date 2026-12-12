@@ -75,6 +75,27 @@
 - `409` — дубликат email/тега/ингредиента или конфликт версий;
 - `500` — непредвиденная ошибка.
 
+Для ошибок полей `400` дополнительно содержит `fieldErrors`:
+
+```json
+{
+  "message": "Invalid request data",
+  "details": [
+    "portions: Порции — целое число от 1",
+    "ingredients[0].amount: Ingredient amount must be positive"
+  ],
+  "fieldErrors": {
+    "portions": "Порции — целое число от 1",
+    "ingredients[0].amount": "Ingredient amount must be positive"
+  }
+}
+```
+
+- Ключи — пути полей: `title`, `time`, `portions`, `ingredients[0].amount`,
+  `steps[0].description`.
+- Использовать `fieldErrors` для подсветки конкретных полей.
+- `details` оставлен для обратной совместимости и человекочитаемого текста.
+
 `HEAD` доступен для всех публичных `GET`-маршрутов; healthcheck можно перевести на `HEAD`.
 
 ### Локальный Docker

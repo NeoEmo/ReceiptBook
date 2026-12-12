@@ -505,6 +505,63 @@ class ApiIntegrationTest {
 	}
 
 	/**
+	 * Проверяет, что ошибки валидации рецепта приходят с привязкой к полям.
+	 */
+	@Test
+	void recipeValidationReturnsFieldErrors() throws Exception {
+		String email = uniqueEmail();
+		register(email);
+		String token = login(email);
+		long tagId = createTag(token, "Ошибки полей");
+		long ingredientId = createIngredient(token, "Мука");
+		long bookId = createBook(token, "Книга", "PUBLIC", tagId);
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"title": "",
+					"time": 0,
+					"bookId": %d,
+					"portions": 0,
+					"steps": [{"description": ""}],
+					"ingredients": [{"ingredientId": %d, "amount": 0, "unit": "GRAM"}]
+					}
+					"""
+		  	.formatted(bookId, ingredientId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors.title").exists())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors.time").exists())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors.portions").exists())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors['steps[0].description']").exists())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors['ingredients[0].amount']").exists());
+
+		mockMvc
+			.perform(MockMvcRequestBuilders
+		 	.post("/api/recipes")
+		  .header("Authorization", "Bearer " + token)
+		  .contentType(MediaType.APPLICATION_JSON)
+		  .content("""
+					{
+					"title": "Тип поля",
+					"time": 30,
+					"bookId": %d,
+					"portions": "Много"
+					}
+					"""
+		  	.formatted(bookId)
+		  )
+		 )
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors.portions").exists());
+	}
+
+	/**
 	 * Проверяет, что повторяющийся ингредиент в рецепте отклоняется с кодом 400.
 	 */
 	@Test
@@ -535,7 +592,8 @@ class ApiIntegrationTest {
 		  	.formatted(bookId, ingredientId, ingredientId)
 		  )
 		 )
-		 .andExpect(MockMvcResultMatchers.status().isBadRequest());
+		 .andExpect(MockMvcResultMatchers.status().isBadRequest())
+		 .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors['ingredients[1].ingredientId']").exists());
 	}
 
 	/**

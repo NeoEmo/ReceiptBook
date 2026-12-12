@@ -7,7 +7,7 @@ import hexletstd.mypet.receiptbook.dto.recipe.RecipeIngredientCreateDTO;
 import hexletstd.mypet.receiptbook.dto.recipe.RecipeParamsDTO;
 import hexletstd.mypet.receiptbook.dto.recipe.RecipePatchDTO;
 import hexletstd.mypet.receiptbook.dto.recipe.StepCreateDTO;
-import hexletstd.mypet.receiptbook.exceptions.BadRequestException;
+import hexletstd.mypet.receiptbook.exceptions.FieldValidationException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
 import hexletstd.mypet.receiptbook.mapper.RecipeMapper;
 import hexletstd.mypet.receiptbook.model.Book;
@@ -24,6 +24,7 @@ import hexletstd.mypet.receiptbook.specification.RecipeSpecification;
 import hexletstd.mypet.receiptbook.util.PageableUtils;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -148,91 +149,106 @@ public class RecipeService {
 	}
 
 	private void validateCreate(RecipeCreateDTO dto) {
+		Map<String, String> errors = new LinkedHashMap<>();
 		if (dto.getTitle() == null || dto.getTitle().isBlank()) {
-			throw new BadRequestException("Recipe title must not be blank");
+			errors.put("title", "Recipe title must not be blank");
 		}
 		if (dto.getBookId() == null) {
-			throw new BadRequestException("Book is required");
+			errors.put("bookId", "Book is required");
 		}
 		if (dto.getTime() == null || dto.getTime() < 1) {
-			throw new BadRequestException("Time must be at least 1");
+			errors.put("time", "Time must be at least 1");
 		}
 		if (dto.getPortions() != null && dto.getPortions() < 1) {
-			throw new BadRequestException("Portions must be at least 1");
+			errors.put("portions", "Portions must be at least 1");
 		}
 		if (dto.getCalories() != null && dto.getCalories() < 0) {
-			throw new BadRequestException("Calories must not be negative");
+			errors.put("calories", "Calories must not be negative");
 		}
 
-		validateSteps(dto.getSteps());
-		validateIngredientDtos(dto.getIngredients());
+		validateSteps(dto.getSteps(), errors);
+		validateIngredientDtos(dto.getIngredients(), errors);
+		throwIfErrors(errors);
 	}
 
 	private void validatePatch(RecipePatchDTO dto) {
+		Map<String, String> errors = new LinkedHashMap<>();
 		if (dto.getTitle() != null && dto.getTitle().isPresent()) {
 			String title = dto.getTitle().get();
 			if (title == null || title.isBlank()) {
-				throw new BadRequestException("Recipe title must not be blank");
+				errors.put("title", "Recipe title must not be blank");
 			}
 		}
 		if (dto.getPortions() != null && dto.getPortions().isPresent()) {
 			Integer portions = dto.getPortions().get();
 			if (portions != null && portions < 1) {
-				throw new BadRequestException("Portions must be at least 1");
+				errors.put("portions", "Portions must be at least 1");
 			}
 		}
 		if (dto.getCalories() != null && dto.getCalories().isPresent()) {
 			Integer calories = dto.getCalories().get();
 			if (calories != null && calories < 0) {
-				throw new BadRequestException("Calories must not be negative");
+				errors.put("calories", "Calories must not be negative");
 			}
 		}
 		if (dto.getTime() != null && dto.getTime().isPresent()) {
 			Integer time = dto.getTime().get();
 			if (time == null || time < 1) {
-				throw new BadRequestException("Time must be at least 1");
+				errors.put("time", "Time must be at least 1");
 			}
 		}
 
 		if (dto.getSteps() != null && dto.getSteps().isPresent()) {
-			validateSteps(dto.getSteps().get());
+			validateSteps(dto.getSteps().get(), errors);
 		}
 		if (dto.getIngredients() != null && dto.getIngredients().isPresent()) {
-			validateIngredientDtos(dto.getIngredients().get());
+			validateIngredientDtos(dto.getIngredients().get(), errors);
 		}
+		throwIfErrors(errors);
 	}
 
-	private void validateSteps(List<StepCreateDTO> steps) {
+	private void validateSteps(List<StepCreateDTO> steps, Map<String, String> errors) {
 		if (steps == null) {
 			return;
 		}
-		for (StepCreateDTO step : steps) {
+		for (int index = 0; index < steps.size(); index++) {
+			StepCreateDTO step = steps.get(index);
 			if (step == null || step.getDescription() == null || step.getDescription().isBlank()) {
-				throw new BadRequestException("Step description must not be blank");
+				errors.put("steps[" + index + "].description", "Step description must not be blank");
 			}
 		}
 	}
 
-	private void validateIngredientDtos(List<RecipeIngredientCreateDTO> ingredients) {
+	private void validateIngredientDtos(
+			List<RecipeIngredientCreateDTO> ingredients,
+			Map<String, String> errors
+	) {
 		if (ingredients == null) {
 			return;
 		}
 		Set<Long> ingredientIds = new HashSet<>();
-		for (RecipeIngredientCreateDTO ingredient : ingredients) {
+		for (int index = 0; index < ingredients.size(); index++) {
+			RecipeIngredientCreateDTO ingredient = ingredients.get(index);
+			String prefix = "ingredients[" + index + "]";
 			if (ingredient == null || ingredient.getIngredientId() == null) {
-				throw new BadRequestException("Ingredient id is required");
+				errors.put(prefix + ".ingredientId", "Ingredient id is required");
+			} else if (!ingredientIds.add(ingredient.getIngredientId())) {
+				errors.put(prefix + ".ingredientId", "Ingredient is duplicated");
 			}
-			if (!ingredientIds.add(ingredient.getIngredientId())) {
-				throw new BadRequestException(
-						"Ingredient with id " + ingredient.getIngredientId() + " is duplicated"
-				);
+			if (ingredient != null) {
+				if (ingredient.getAmount() == null || ingredient.getAmount() <= 0) {
+					errors.put(prefix + ".amount", "Ingredient amount must be positive");
+				}
+				if (ingredient.getUnit() == null) {
+					errors.put(prefix + ".unit", "Ingredient unit is required");
+				}
 			}
-			if (ingredient.getAmount() == null || ingredient.getAmount() <= 0) {
-				throw new BadRequestException("Ingredient amount must be positive");
-			}
-			if (ingredient.getUnit() == null) {
-				throw new BadRequestException("Ingredient unit is required");
-			}
+		}
+	}
+
+	private void throwIfErrors(Map<String, String> errors) {
+		if (!errors.isEmpty()) {
+			throw new FieldValidationException(errors);
 		}
 	}
 
