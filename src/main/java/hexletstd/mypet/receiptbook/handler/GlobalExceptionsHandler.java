@@ -1,6 +1,7 @@
 package hexletstd.mypet.receiptbook.handler;
 
 import hexletstd.mypet.receiptbook.exceptions.BadRequestException;
+import hexletstd.mypet.receiptbook.exceptions.ConflictException;
 import hexletstd.mypet.receiptbook.exceptions.ForbiddenException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceAlreadyExistsException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
@@ -59,6 +60,11 @@ public class GlobalExceptionsHandler {
 	@ExceptionHandler(BadRequestException.class)
 	public ResponseEntity<Map<String, String>> handleBadRequestException(BadRequestException e) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
+	}
+
+	@ExceptionHandler(ConflictException.class)
+	public ResponseEntity<Map<String, String>> handleConflictException(ConflictException e) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

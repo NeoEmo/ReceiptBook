@@ -34,6 +34,7 @@ public abstract class BookMapper {
 	@Mapping(target = "authorId", source = "author.id")
 	@Mapping(target = "authorName", source = "author.fullName")
 	@Mapping(target = "recipeCount", ignore = true)
+	@Mapping(target = "forkedFromId", source = "forkedFrom.id")
 	public abstract BookDTO toDTO(Book book);
 
 	public BookDTO toDTO(Book book, long recipeCount) {

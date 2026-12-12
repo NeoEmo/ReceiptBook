@@ -9,12 +9,22 @@ import hexletstd.mypet.receiptbook.exceptions.BadRequestException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
 import hexletstd.mypet.receiptbook.mapper.BookMapper;
 import hexletstd.mypet.receiptbook.model.Book;
+import hexletstd.mypet.receiptbook.model.BookCollaborator;
+import hexletstd.mypet.receiptbook.model.Recipe;
+import hexletstd.mypet.receiptbook.model.RecipeIngredient;
+import hexletstd.mypet.receiptbook.model.Step;
 import hexletstd.mypet.receiptbook.model.User;
+import hexletstd.mypet.receiptbook.model.enums.BookPermission;
+import hexletstd.mypet.receiptbook.model.enums.BookVisibility;
+import hexletstd.mypet.receiptbook.repository.BookCollaboratorRepository;
 import hexletstd.mypet.receiptbook.repository.BookRepository;
 import hexletstd.mypet.receiptbook.repository.RecipeRepository;
 import hexletstd.mypet.receiptbook.security.BookAccess;
 import hexletstd.mypet.receiptbook.specification.BookSpecification;
 import hexletstd.mypet.receiptbook.util.PageableUtils;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,6 +41,7 @@ public class BookService {
 	private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("title", "createdAt", "updatedAt");
 	private final BookRepository bookRepository;
 	private final RecipeRepository recipeRepository;
+	private final BookCollaboratorRepository collaboratorRepository;
 	private final BookMapper bookMapper;
 	private final BookSpecification bookSpecification;
 	private final BookAccess bookAccess;
@@ -38,12 +49,14 @@ public class BookService {
 	public BookService(
 			BookRepository bookRepository,
 			RecipeRepository recipeRepository,
+			BookCollaboratorRepository collaboratorRepository,
 			BookMapper bookMapper,
 			BookSpecification bookSpecification,
 			BookAccess bookAccess
 	) {
 		this.bookRepository = bookRepository;
 		this.recipeRepository = recipeRepository;
+		this.collaboratorRepository = collaboratorRepository;
 		this.bookMapper = bookMapper;
 		this.bookSpecification = bookSpecification;
 		this.bookAccess = bookAccess;
@@ -70,10 +83,12 @@ public class BookService {
 				 RecipeRepository.BookRecipeCount::getBookId,
 				 RecipeRepository.BookRecipeCount::getRecipeCount
 		 ));
-		List<BookDTO> items = books
-			.stream()
-		 .map(book -> bookMapper.toDTO(book, recipeCounts.getOrDefault(book.getId(), 0L)))
-		 .toList();
+		Map<Long, Set<BookPermission>> permissions = collaboratorPermissions(books, currentUser);
+		List<BookDTO> items = books.stream().map(book -> {
+			BookDTO dto = bookMapper.toDTO(book, recipeCounts.getOrDefault(book.getId(), 0L));
+			applyPermissions(dto, book, currentUser, permissions.getOrDefault(book.getId(), Set.of()));
+			return dto;
+		}).toList();
 
 		return PageDTO.of(items, pageable.getPageNumber() + 1, pageable.getPageSize(), page.getTotalElements());
 	}
@@ -81,7 +96,9 @@ public class BookService {
 	public BookDTO findById(Long id, User currentUser) {
 		Book book = findEntity(id);
 		bookAccess.checkRead(book, currentUser);
-		return toDto(book);
+		BookDTO dto = toDto(book);
+		applyPermissions(dto, book, currentUser, bookAccess.permissions(book, currentUser));
+		return dto;
 	}
 
 	@Transactional
@@ -94,7 +111,9 @@ public class BookService {
 		validateTags(book, dto.getTagIds());
 
 		Book saved = bookRepository.save(book);
-		return bookMapper.toDTO(saved, 0);
+		BookDTO result = bookMapper.toDTO(saved, 0);
+		applyPermissions(result, saved, currentUser, bookAccess.permissions(saved, currentUser));
+		return result;
 	}
 
 	@Transactional
@@ -107,7 +126,9 @@ public class BookService {
 		if (dto.getTagIds() != null && dto.getTagIds().isPresent()) {
 			validateTags(book, dto.getTagIds().get());
 		}
-		return toDto(book);
+		BookDTO result = toDto(book);
+		applyPermissions(result, book, currentUser, bookAccess.permissions(book, currentUser));
+		return result;
 	}
 
 	@Transactional
@@ -115,6 +136,113 @@ public class BookService {
 		Book book = findEntity(id);
 		bookAccess.checkDelete(book, currentUser);
 		bookRepository.delete(book);
+	}
+
+	/**
+	 * Создаёт приватный форк публичной книги.
+	 *
+	 * @param id идентификатор исходной книги
+	 * @param currentUser текущий пользователь
+	 * @return созданный форк
+	 */
+	@Transactional
+	public BookDTO fork(Long id, User currentUser) {
+		User author = bookAccess.requireUser(currentUser);
+		Book source = findEntity(id);
+		if (source.getVisibility() != BookVisibility.PUBLIC) {
+			throw new ResourceNotFoundException("Book with id " + id + " not found");
+		}
+
+		Book fork = new Book();
+		fork.setTitle(source.getTitle());
+		fork.setDescription(source.getDescription());
+		fork.setVisibility(BookVisibility.PRIVATE);
+		fork.setAuthor(author);
+		fork.setTags(new ArrayList<>(source.getTags()));
+		fork.setForkedFrom(source);
+		fork.setForkedFromTitle(source.getTitle());
+		fork.setForkedAt(Instant.now());
+		Book saved = bookRepository.save(fork);
+
+		List<Recipe> recipes =
+				source
+			.getRecipes()
+		 .stream()
+		 .map(recipe -> copyRecipe(recipe, saved, author))
+		 .toList();
+		recipeRepository.saveAll(recipes);
+
+		BookDTO result = bookMapper.toDTO(saved, recipes.size());
+		applyPermissions(result, saved, author, bookAccess.permissions(saved, author));
+		return result;
+	}
+
+	private Recipe copyRecipe(Recipe source, Book book, User author) {
+		Recipe recipe = new Recipe();
+		recipe.setTitle(source.getTitle());
+		recipe.setDescription(source.getDescription());
+		recipe.setCategory(source.getCategory());
+		recipe.setDifficulty(source.getDifficulty());
+		recipe.setPortions(source.getPortions());
+		recipe.setCalories(source.getCalories());
+		recipe.setTime(source.getTime());
+		recipe.setAuthor(author);
+		recipe.setSources(source.getSources());
+		recipe.setBook(book);
+		recipe.setCuisine(source.getCuisine());
+		recipe.setTags(new ArrayList<>(source.getTags()));
+		recipe.setRating(0);
+
+		List<Step> steps = new ArrayList<>();
+		for (Step sourceStep : source.getSteps()) {
+			Step step = new Step();
+			step.setStepNumber(sourceStep.getStepNumber());
+			step.setDescription(sourceStep.getDescription());
+			step.setRecipe(recipe);
+			steps.add(step);
+		}
+		recipe.setSteps(steps);
+
+		List<RecipeIngredient> ingredients = new ArrayList<>();
+		for (RecipeIngredient sourceIngredient : source.getRecipeIngredients()) {
+			RecipeIngredient ingredient = new RecipeIngredient();
+			ingredient.setIngredient(sourceIngredient.getIngredient());
+			ingredient.setAmount(sourceIngredient.getAmount());
+			ingredient.setUnit(sourceIngredient.getUnit());
+			ingredient.setRecipe(recipe);
+			ingredients.add(ingredient);
+		}
+		recipe.setRecipeIngredients(ingredients);
+		return recipe;
+	}
+
+	private Map<Long, Set<BookPermission>> collaboratorPermissions(List<Book> books, User currentUser) {
+		if (currentUser == null || books.isEmpty() || bookAccess.isAdmin(currentUser)) {
+			return Map.of();
+		}
+		List<Long> bookIds =
+				books
+			.stream()
+		 .filter(book -> !bookAccess.isOwner(book, currentUser))
+		 .map(Book::getId)
+		 .toList();
+		if (bookIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<Long, Set<BookPermission>> result = new HashMap<>();
+		for (BookCollaborator collaborator :
+				collaboratorRepository.findByBookIdInAndUserId(bookIds, currentUser.getId())) {
+			result.put(collaborator.getBook().getId(), BookAccess.normalize(collaborator.getPermissions()));
+		}
+		return result;
+	}
+
+	private void applyPermissions(BookDTO dto, Book book, User currentUser, Set<BookPermission> permissions) {
+		boolean owner = bookAccess.isOwner(book, currentUser);
+		boolean admin = bookAccess.isAdmin(currentUser);
+		dto.setCanEdit(owner || admin || permissions.contains(BookPermission.WRITE));
+		dto.setCanDelete(owner || admin || permissions.contains(BookPermission.DELETE));
+		dto.setCanManageCollaborators(owner || admin);
 	}
 
 	private BookDTO toDto(Book book) {

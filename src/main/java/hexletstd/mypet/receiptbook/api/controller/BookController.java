@@ -64,4 +64,15 @@ public class BookController {
 		bookService.delete(id, currentUser.require());
 		return ResponseEntity.noContent().build();
 	}
+
+	@PostMapping("/{id}/fork")
+	public ResponseEntity<BookDTO> fork(@PathVariable Long id) {
+		BookDTO created = bookService.fork(id, currentUser.require());
+		URI location = ServletUriComponentsBuilder
+			.fromCurrentContextPath()
+		 .path("/api/books/{id}")
+		 .buildAndExpand(created.getId())
+		 .toUri();
+		return ResponseEntity.created(location).body(created);
+	}
 }

@@ -2,6 +2,7 @@ package hexletstd.mypet.receiptbook.specification;
 
 import hexletstd.mypet.receiptbook.dto.book.BookParamsDTO;
 import hexletstd.mypet.receiptbook.model.Book;
+import hexletstd.mypet.receiptbook.model.BookCollaborator;
 import hexletstd.mypet.receiptbook.model.Tag;
 import hexletstd.mypet.receiptbook.model.User;
 import hexletstd.mypet.receiptbook.model.enums.BookVisibility;
@@ -9,6 +10,8 @@ import hexletstd.mypet.receiptbook.model.enums.Role;
 import hexletstd.mypet.receiptbook.util.LikePattern;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
@@ -50,6 +53,16 @@ public class BookSpecification {
 			predicates.add(cb.equal(root.get("visibility"), BookVisibility.PUBLIC));
 			if (currentUser != null) {
 				predicates.add(cb.equal(root.get("author").get("id"), currentUser.getId()));
+
+				Subquery<Long> collaboratorSubquery = query.subquery(Long.class);
+				Root<BookCollaborator> collaborator = collaboratorSubquery.from(BookCollaborator.class);
+				collaboratorSubquery
+					.select(collaborator.get("id"))
+				 .where(
+						 cb.equal(collaborator.get("book"), root),
+						 cb.equal(collaborator.get("user").get("id"), currentUser.getId())
+				 );
+				predicates.add(cb.exists(collaboratorSubquery));
 			}
 			return cb.or(predicates.toArray(new Predicate[0]));
 		};

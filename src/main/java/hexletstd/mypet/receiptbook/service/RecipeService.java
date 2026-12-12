@@ -11,16 +11,21 @@ import hexletstd.mypet.receiptbook.exceptions.BadRequestException;
 import hexletstd.mypet.receiptbook.exceptions.ResourceNotFoundException;
 import hexletstd.mypet.receiptbook.mapper.RecipeMapper;
 import hexletstd.mypet.receiptbook.model.Book;
+import hexletstd.mypet.receiptbook.model.BookCollaborator;
 import hexletstd.mypet.receiptbook.model.Recipe;
 import hexletstd.mypet.receiptbook.model.RecipeIngredient;
 import hexletstd.mypet.receiptbook.model.User;
+import hexletstd.mypet.receiptbook.model.enums.BookPermission;
+import hexletstd.mypet.receiptbook.repository.BookCollaboratorRepository;
 import hexletstd.mypet.receiptbook.repository.BookRepository;
 import hexletstd.mypet.receiptbook.repository.RecipeRepository;
 import hexletstd.mypet.receiptbook.security.BookAccess;
 import hexletstd.mypet.receiptbook.specification.RecipeSpecification;
 import hexletstd.mypet.receiptbook.util.PageableUtils;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,6 +40,7 @@ public class RecipeService {
 			Set.of("title", "createdAt", "updatedAt", "time", "calories");
 	private final RecipeRepository recipeRepository;
 	private final BookRepository bookRepository;
+	private final BookCollaboratorRepository collaboratorRepository;
 	private final RecipeMapper recipeMapper;
 	private final RecipeSpecification recipeSpecification;
 	private final BookAccess bookAccess;
@@ -42,12 +48,14 @@ public class RecipeService {
 	public RecipeService(
 			RecipeRepository recipeRepository,
 			BookRepository bookRepository,
+			BookCollaboratorRepository collaboratorRepository,
 			RecipeMapper recipeMapper,
 			RecipeSpecification recipeSpecification,
 			BookAccess bookAccess
 	) {
 		this.recipeRepository = recipeRepository;
 		this.bookRepository = bookRepository;
+		this.collaboratorRepository = collaboratorRepository;
 		this.recipeMapper = recipeMapper;
 		this.recipeSpecification = recipeSpecification;
 		this.bookAccess = bookAccess;
@@ -64,7 +72,18 @@ public class RecipeService {
 		);
 
 		Page<Recipe> page = recipeRepository.findAll(recipeSpecification.build(params, currentUser), pageable);
-		List<RecipeDTO> items = page.getContent().stream().map(recipeMapper::toDTO).toList();
+		List<Recipe> recipes = page.getContent();
+		Map<Long, Set<BookPermission>> permissions = collaboratorPermissions(recipes, currentUser);
+		List<RecipeDTO> items = recipes.stream().map(recipe -> {
+			RecipeDTO dto = recipeMapper.toDTO(recipe);
+			applyPermissions(
+					dto,
+					recipe,
+					currentUser,
+					permissions.getOrDefault(recipe.getBook().getId(), Set.of())
+			);
+			return dto;
+		}).toList();
 
 		return PageDTO.of(items, pageable.getPageNumber() + 1, pageable.getPageSize(), page.getTotalElements());
 	}
@@ -72,7 +91,9 @@ public class RecipeService {
 	public RecipeDTO findById(Long id, User currentUser) {
 		Recipe recipe = findEntity(id);
 		bookAccess.checkRead(recipe.getBook(), currentUser);
-		return recipeMapper.toDTO(recipe);
+		RecipeDTO dto = recipeMapper.toDTO(recipe);
+		applyPermissions(dto, recipe, currentUser, bookAccess.permissions(recipe.getBook(), currentUser));
+		return dto;
 	}
 
 	@Transactional
@@ -91,7 +112,9 @@ public class RecipeService {
 		validateIngredients(recipe);
 
 		Recipe saved = recipeRepository.save(recipe);
-		return recipeMapper.toDTO(saved);
+		RecipeDTO result = recipeMapper.toDTO(saved);
+		applyPermissions(result, saved, currentUser, bookAccess.permissions(book, currentUser));
+		return result;
 	}
 
 	@Transactional
@@ -112,7 +135,9 @@ public class RecipeService {
 			validateIngredients(recipe);
 		}
 
-		return recipeMapper.toDTO(recipe);
+		RecipeDTO result = recipeMapper.toDTO(recipe);
+		applyPermissions(result, recipe, currentUser, bookAccess.permissions(recipe.getBook(), currentUser));
+		return result;
 	}
 
 	@Transactional
@@ -235,6 +260,36 @@ public class RecipeService {
 				throw new ResourceNotFoundException("One or more ingredients not found");
 			}
 		}
+	}
+
+	private Map<Long, Set<BookPermission>> collaboratorPermissions(List<Recipe> recipes, User currentUser) {
+		if (currentUser == null || recipes.isEmpty() || bookAccess.isAdmin(currentUser)) {
+			return Map.of();
+		}
+		List<Long> bookIds = recipes
+			.stream()
+		 .map(recipe -> recipe.getBook().getId())
+		 .distinct()
+		 .toList();
+		Map<Long, Set<BookPermission>> result = new HashMap<>();
+		for (BookCollaborator collaborator :
+				collaboratorRepository.findByBookIdInAndUserId(bookIds, currentUser.getId())) {
+			result.put(collaborator.getBook().getId(), BookAccess.normalize(collaborator.getPermissions()));
+		}
+		return result;
+	}
+
+	private void applyPermissions(
+			RecipeDTO dto,
+			Recipe recipe,
+			User currentUser,
+			Set<BookPermission> permissions
+	) {
+		Book book = recipe.getBook();
+		boolean owner = bookAccess.isOwner(book, currentUser);
+		boolean admin = bookAccess.isAdmin(currentUser);
+		dto.setCanEdit(owner || admin || permissions.contains(BookPermission.WRITE));
+		dto.setCanDelete(owner || admin || permissions.contains(BookPermission.DELETE));
 	}
 
 	private Book findBook(Long id) {

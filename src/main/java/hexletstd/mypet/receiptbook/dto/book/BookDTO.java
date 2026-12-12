@@ -21,6 +21,11 @@ public class BookDTO {
 	private String authorName;
 	private List<TagDTO> tags;
 	private long recipeCount;
+	private boolean canEdit;
+	private boolean canDelete;
+	private boolean canManageCollaborators;
+	private Long forkedFromId;
+	private String forkedFromTitle;
 	@JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
 	private LocalDateTime createdAt;
 	@JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

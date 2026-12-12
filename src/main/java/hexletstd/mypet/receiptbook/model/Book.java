@@ -15,6 +15,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -99,4 +100,20 @@ public class Book extends SuperObject {
 			inverseJoinColumns = @JoinColumn(name = "tag_id")
 	)
 	private List<Tag> tags = new ArrayList<>();
+	/**
+	 * Книга-источник, если это форк.
+	 */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "forked_from_id")
+	private Book forkedFrom;
+	/**
+	 * Снимок названия книги-источника на момент форка.
+	 */
+	@Column(name = "forked_from_title")
+	private String forkedFromTitle;
+	/**
+	 * Момент создания форка.
+	 */
+	@Column(name = "forked_at")
+	private Instant forkedAt;
 }
