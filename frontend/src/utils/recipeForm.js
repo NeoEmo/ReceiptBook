@@ -75,7 +75,7 @@ export function recipeFormToPayload(form, bookId = null) {
     calories: form.calories === '' || form.calories === null ? null : Number(form.calories),
     time: form.time === '' || form.time === null ? null : Number(form.time),
     sources: form.sources.trim() || null,
-    tagIds: form.tags.map((tag) => tag.id),
+    tagIds: form.tags.map((tag) => tag.id).sort((left, right) => left - right),
     steps: form.steps
       .map((step) => step.description.trim())
       .filter(Boolean)

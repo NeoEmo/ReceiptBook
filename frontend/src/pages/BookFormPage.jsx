@@ -28,7 +28,7 @@ function toPayload(form) {
     title: form.title.trim(),
     description: form.description.trim() || null,
     visibility: form.visibility,
-    tagIds: form.tags.map((tag) => tag.id),
+    tagIds: form.tags.map((tag) => tag.id).sort((left, right) => left - right),
   }
 }
 
