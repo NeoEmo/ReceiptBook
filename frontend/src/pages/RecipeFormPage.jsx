@@ -178,6 +178,22 @@ export default function RecipeFormPage() {
   }
 
   if (isEdit && recipeQuery.error) {
+    if (recipeQuery.error.status === 404) {
+      return (
+        <div className="card">
+          <EmptyState
+            title="Рецепт не найден"
+            description="Возможно, ссылка устарела или рецепт удалили."
+            action={
+              <Link to="/" className="btn btn-secondary">
+                Все книги
+              </Link>
+            }
+          />
+        </div>
+      )
+    }
+
     return (
       <div>
         <ErrorBanner error={recipeQuery.error} onRetry={recipeQuery.refetch} />

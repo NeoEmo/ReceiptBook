@@ -3,6 +3,7 @@ import { useDispatch } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDeleteRecipeMutation, useGetRecipeQuery } from '../api/recipesApi'
 import ConfirmDialog from '../components/ConfirmDialog'
+import EmptyState from '../components/EmptyState'
 import ErrorBanner from '../components/ErrorBanner'
 import Spinner from '../components/Spinner'
 import TagList from '../components/TagList'
@@ -50,6 +51,22 @@ export default function RecipePage() {
   }
 
   if (error) {
+    if (error.status === 404) {
+      return (
+        <div className="card">
+          <EmptyState
+            title="Рецепт не найден"
+            description="Возможно, ссылка устарела, рецепт удалили или у вас нет к нему доступа."
+            action={
+              <Link to="/" className="btn btn-secondary">
+                Все книги
+              </Link>
+            }
+          />
+        </div>
+      )
+    }
+
     return (
       <div>
         <ErrorBanner error={error} onRetry={refetch} />

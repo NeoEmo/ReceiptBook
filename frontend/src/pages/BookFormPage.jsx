@@ -106,6 +106,22 @@ export default function BookFormPage() {
   }
 
   if (isEdit && bookQuery.error) {
+    if (bookQuery.error.status === 404) {
+      return (
+        <div className="card">
+          <EmptyState
+            title="Книга не найдена"
+            description="Возможно, ссылка устарела или книгу удалили."
+            action={
+              <Link to="/" className="btn btn-secondary">
+                Все книги
+              </Link>
+            }
+          />
+        </div>
+      )
+    }
+
     return (
       <div>
         <ErrorBanner error={bookQuery.error} onRetry={bookQuery.refetch} />
