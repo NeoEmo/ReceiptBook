@@ -1,11 +1,15 @@
-import { Fragment } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { useGetRecipeQuery } from '../api/recipesApi'
+import { Fragment, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useDeleteRecipeMutation, useGetRecipeQuery } from '../api/recipesApi'
+import ConfirmDialog from '../components/ConfirmDialog'
 import ErrorBanner from '../components/ErrorBanner'
 import Spinner from '../components/Spinner'
 import TagList from '../components/TagList'
+import { useCurrentUser } from '../features/auth/useCurrentUser'
+import { getApiErrorMessage } from '../utils/errors'
 import { formatDateTime, formatMinutes } from '../utils/format'
 import { cuisineLabels, difficultyLabels, labelOf } from '../utils/labels'
+import { canEdit } from '../utils/permissions'
 import { ingredientAmount } from '../utils/recipe'
 
 function MetaItem({ label, value }) {
@@ -19,7 +23,23 @@ function MetaItem({ label, value }) {
 
 export default function RecipePage() {
   const { id } = useParams()
+  const navigate = useNavigate()
+  const user = useCurrentUser()
+  const [isConfirmOpen, setConfirmOpen] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [deleteRecipe, { isLoading: isDeleting }] = useDeleteRecipeMutation()
   const { data: recipe, isLoading, error, refetch } = useGetRecipeQuery(id)
+
+  const handleDelete = async () => {
+    setDeleteError('')
+
+    try {
+      await deleteRecipe(id).unwrap()
+      navigate(`/books/${recipe.bookId}`, { replace: true })
+    } catch (apiError) {
+      setDeleteError(getApiErrorMessage(apiError))
+    }
+  }
 
   if (isLoading) {
     return <Spinner />
@@ -61,9 +81,25 @@ export default function RecipePage() {
             <TagList tags={recipe.tags} tab="recipes" />
           </div>
         </div>
-        <Link to={`/books/${recipe.bookId}`} className="btn btn-secondary self-start">
-          К книге
-        </Link>
+        <div className="flex flex-wrap gap-2 self-start">
+          {canEdit(recipe, user) ? (
+            <>
+              <Link to={`/recipes/${recipe.id}/edit`} className="btn btn-secondary">
+                Редактировать
+              </Link>
+              <button
+                type="button"
+                className="btn bg-red-700 text-white hover:bg-red-800"
+                onClick={() => setConfirmOpen(true)}
+              >
+                Удалить
+              </button>
+            </>
+          ) : null}
+          <Link to={`/books/${recipe.bookId}`} className="btn btn-secondary">
+            К книге
+          </Link>
+        </div>
       </div>
 
       <div className="card mb-6">
@@ -133,6 +169,19 @@ export default function RecipePage() {
           <p className="whitespace-pre-line text-slate-700 dark:text-slate-200">{recipe.sources}</p>
         </section>
       ) : null}
+
+      <ConfirmDialog
+        open={isConfirmOpen}
+        title="Удалить рецепт?"
+        description={`Рецепт «${recipe.title}» будет удалён без возможности восстановления.`}
+        isBusy={isDeleting}
+        error={deleteError}
+        onConfirm={handleDelete}
+        onCancel={() => {
+          setConfirmOpen(false)
+          setDeleteError('')
+        }}
+      />
     </div>
   )
 }

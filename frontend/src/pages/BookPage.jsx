@@ -1,15 +1,20 @@
-import { Link, useParams } from 'react-router-dom'
-import { useGetBookQuery } from '../api/booksApi'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useDeleteBookMutation, useGetBookQuery } from '../api/booksApi'
 import { useGetRecipesQuery } from '../api/recipesApi'
+import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import ErrorBanner from '../components/ErrorBanner'
 import Pagination from '../components/Pagination'
 import RecipeList from '../components/RecipeList'
 import Spinner from '../components/Spinner'
 import TagList from '../components/TagList'
+import { useCurrentUser } from '../features/auth/useCurrentUser'
 import { usePageParam } from '../hooks/usePageParam'
+import { getApiErrorMessage } from '../utils/errors'
 import { formatDateTime, plural } from '../utils/format'
 import { labelOf, visibilityLabels } from '../utils/labels'
+import { canEdit } from '../utils/permissions'
 
 const PAGE_SIZE = 10
 
@@ -25,6 +30,11 @@ function MetaRow({ label, value }) {
 export default function BookPage() {
   const { id } = useParams()
   const [page, setPage] = usePageParam()
+  const navigate = useNavigate()
+  const user = useCurrentUser()
+  const [isConfirmOpen, setConfirmOpen] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [deleteBook, { isLoading: isDeleting }] = useDeleteBookMutation()
 
   const bookQuery = useGetBookQuery(id)
   const recipesQuery = useGetRecipesQuery(
@@ -36,6 +46,17 @@ export default function BookPage() {
     },
     { skip: !bookQuery.isSuccess },
   )
+
+  const handleDelete = async () => {
+    setDeleteError('')
+
+    try {
+      await deleteBook(id).unwrap()
+      navigate('/', { replace: true })
+    } catch (apiError) {
+      setDeleteError(getApiErrorMessage(apiError))
+    }
+  }
 
   if (bookQuery.isLoading) {
     return <Spinner />
@@ -74,16 +95,38 @@ export default function BookPage() {
           <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{book.title}</h1>
           <span className="badge">{labelOf(visibilityLabels, book.visibility)}</span>
         </div>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Автор: {book.authorName || '—'} · {book.recipeCount}{' '}
-          {plural(book.recipeCount, 'рецепт', 'рецепта', 'рецептов')}
-        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Автор: {book.authorName || '—'} · {book.recipeCount}{' '}
+            {plural(book.recipeCount, 'рецепт', 'рецепта', 'рецептов')}
+          </p>
+
+          {canEdit(book, user) ? (
+            <div className="flex flex-wrap gap-2">
+              <Link to={`/books/${book.id}/edit`} className="btn btn-secondary">
+                Редактировать
+              </Link>
+              <button
+                type="button"
+                className="btn bg-red-700 text-white hover:bg-red-800"
+                onClick={() => setConfirmOpen(true)}
+              >
+                Удалить
+              </button>
+            </div>
+          ) : null}
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <section>
-          <div className="mb-3 flex items-end justify-between">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Рецепты</h2>
+            {canEdit(book, user) ? (
+              <Link to={`/recipes/new?bookId=${book.id}`} className="btn btn-primary">
+                Добавить рецепт
+              </Link>
+            ) : null}
           </div>
 
           <ErrorBanner error={recipesQuery.error} onRetry={recipesQuery.refetch} />
@@ -139,6 +182,19 @@ export default function BookPage() {
           </div>
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={isConfirmOpen}
+        title="Удалить книгу?"
+        description={`Книга «${book.title}» и все её рецепты будут удалены. Это действие нельзя отменить.`}
+        isBusy={isDeleting}
+        error={deleteError}
+        onConfirm={handleDelete}
+        onCancel={() => {
+          setConfirmOpen(false)
+          setDeleteError('')
+        }}
+      />
     </div>
   )
 }
