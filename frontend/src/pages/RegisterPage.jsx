@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+﻿import { useCallback, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import FormField from '../components/FormField'
@@ -93,7 +93,7 @@ export default function RegisterPage() {
           </p>
 
           <form className="mt-5 space-y-4" onSubmit={handleSubmit} noValidate>
-            <FormField label="Имя" htmlFor="register-full-name">
+            <FormField label="Имя" htmlFor="register-full-name" required>
               <input
                 id="register-full-name"
                 className="input"
@@ -104,7 +104,7 @@ export default function RegisterPage() {
               />
             </FormField>
 
-            <FormField label="Email" htmlFor="register-email">
+            <FormField label="Email" htmlFor="register-email" required>
               <input
                 id="register-email"
                 className="input"
@@ -118,6 +118,7 @@ export default function RegisterPage() {
             <FormField
               label="Пароль"
               htmlFor="register-password"
+              required
               hint="Минимум 8 символов"
             >
               <PasswordInput
@@ -128,7 +129,7 @@ export default function RegisterPage() {
               />
             </FormField>
 
-            <FormField label="Пароль ещё раз" htmlFor="register-confirm">
+            <FormField label="Пароль ещё раз" htmlFor="register-confirm" required>
               <PasswordInput
                 id="register-confirm"
                 autoComplete="new-password"

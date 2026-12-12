@@ -17,7 +17,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getApiErrorMessage } from '../utils/errors'
 import { formatDateTime, plural } from '../utils/format'
 import { labelOf, visibilityLabels } from '../utils/labels'
-import { canEdit } from '../utils/permissions'
+import { canDelete, canEdit } from '../utils/permissions'
 
 const PAGE_SIZE = 10
 
@@ -124,18 +124,22 @@ export default function BookPage() {
             {plural(book.recipeCount, 'рецепт', 'рецепта', 'рецептов')}
           </p>
 
-          {canEdit(book, user) ? (
+          {canEdit(book, user) || canDelete(book, user) ? (
             <div className="flex flex-wrap gap-2">
-              <Link to={`/books/${book.id}/edit`} className="btn btn-secondary">
-                Редактировать
-              </Link>
-              <button
-                type="button"
-                className="btn bg-red-700 text-white hover:bg-red-800"
-                onClick={() => setConfirmOpen(true)}
-              >
-                Удалить
-              </button>
+              {canEdit(book, user) ? (
+                <Link to={`/books/${book.id}/edit`} className="btn btn-secondary">
+                  Редактировать
+                </Link>
+              ) : null}
+              {canDelete(book, user) ? (
+                <button
+                  type="button"
+                  className="btn bg-red-700 text-white hover:bg-red-800"
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  Удалить
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>

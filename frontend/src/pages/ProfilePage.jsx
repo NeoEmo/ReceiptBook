@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { useUpdateMeMutation } from '../api/authApi'
@@ -113,7 +113,7 @@ export default function ProfilePage() {
           </p>
 
           <form className="mt-5 space-y-4" onSubmit={handleSubmit} noValidate>
-            <FormField label="Имя" htmlFor="profile-full-name">
+            <FormField label="Имя" htmlFor="profile-full-name" required>
               <input
                 id="profile-full-name"
                 className="input"
@@ -124,7 +124,7 @@ export default function ProfilePage() {
               />
             </FormField>
 
-            <FormField label="Email" htmlFor="profile-email">
+            <FormField label="Email" htmlFor="profile-email" required>
               <input
                 id="profile-email"
                 className="input"

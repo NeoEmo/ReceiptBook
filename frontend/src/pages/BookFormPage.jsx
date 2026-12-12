@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCreateBookMutation, useGetBookQuery, useUpdateBookMutation } from '../api/booksApi'
@@ -11,7 +11,7 @@ import TagPicker from '../components/TagPicker'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
 import { pushToast } from '../features/toast/toastSlice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { getApiErrorMessage } from '../utils/errors'
+import { getApiErrorMessage, getFieldErrors } from '../utils/errors'
 import { visibilityLabels } from '../utils/labels'
 import { buildPatch } from '../utils/patch'
 import { canEdit } from '../utils/permissions'
@@ -54,6 +54,7 @@ export default function BookFormPage() {
   const [initial, setInitial] = useState(EMPTY_BOOK)
   const [loaded, setLoaded] = useState(!isEdit)
   const [error, setError] = useState('')
+  const [titleError, setTitleError] = useState('')
 
   // данные книги приходят асинхронно — заполняем форму один раз
   if (isEdit && book && !loaded) {
@@ -65,6 +66,10 @@ export default function BookFormPage() {
 
   const change = (field) => (event) => {
     setForm((previous) => ({ ...previous, [field]: event.target.value }))
+
+    if (field === 'title') {
+      setTitleError('')
+    }
   }
 
   const heading = isEdit ? 'Редактировать книгу' : 'Новая книга'
@@ -75,9 +80,17 @@ export default function BookFormPage() {
     setError('')
 
     if (!form.title.trim()) {
-      setError('Название не может быть пустым')
+      setTitleError('Укажите название')
+
+      setTimeout(() => {
+        const input = document.getElementById('book-title')
+        input?.focus({ preventScroll: true })
+        input?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      }, 0)
       return
     }
+
+    setTitleError('')
 
     const payload = toPayload(form)
 
@@ -100,6 +113,17 @@ export default function BookFormPage() {
       dispatch(pushToast('Книга создана'))
       navigate(`/books/${created.id}`)
     } catch (apiError) {
+      const fieldErrors = getFieldErrors(apiError)
+
+      if (fieldErrors?.title) {
+        setTitleError(fieldErrors.title)
+
+        setTimeout(() => {
+          document.getElementById('book-title')?.focus()
+        }, 0)
+        return
+      }
+
       setError(getApiErrorMessage(apiError))
     }
   }
@@ -169,11 +193,19 @@ export default function BookFormPage() {
         <form className="card-body space-y-5" onSubmit={handleSubmit} noValidate>
           <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{heading}</h1>
 
-          <FormField label="Название" htmlFor="book-title">
+          <FormField
+            label="Название"
+            htmlFor="book-title"
+            required
+            error={titleError}
+          >
             <input
               id="book-title"
-              className="input"
+              className={`input ${titleError ? 'input-invalid' : ''}`}
               type="text"
+              aria-invalid={Boolean(titleError) || undefined}
+              aria-required="true"
+              required
               value={form.title}
               onChange={change('title')}
             />
@@ -219,13 +251,16 @@ export default function BookFormPage() {
             </p>
           ) : null}
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className="btn btn-primary" disabled={isSaving}>
               {isSaving ? 'Сохраняем…' : isEdit ? 'Сохранить' : 'Создать книгу'}
             </button>
             <Link to={isEdit ? `/books/${id}` : '/'} className="btn btn-secondary">
               Отмена
             </Link>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Поля со <span className="text-red-600 dark:text-red-400">*</span> обязательны
+            </span>
           </div>
         </form>
       </div>

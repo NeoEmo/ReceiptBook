@@ -88,7 +88,7 @@ export default function LoginPage() {
           ) : null}
 
           <form className="mt-5 space-y-4" onSubmit={handleSubmit} noValidate>
-            <FormField label="Email" htmlFor="login-email">
+            <FormField label="Email" htmlFor="login-email" required>
               <input
                 id="login-email"
                 className="input"
@@ -99,7 +99,7 @@ export default function LoginPage() {
               />
             </FormField>
 
-            <FormField label="Пароль" htmlFor="login-password">
+            <FormField label="Пароль" htmlFor="login-password" required>
               <PasswordInput
                 id="login-password"
                 autoComplete="current-password"

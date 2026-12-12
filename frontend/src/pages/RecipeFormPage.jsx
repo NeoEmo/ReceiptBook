@@ -18,7 +18,7 @@ import TagPicker from '../components/TagPicker'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
 import { pushToast } from '../features/toast/toastSlice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { getApiErrorMessage } from '../utils/errors'
+import { getApiErrorMessage, getFieldErrors } from '../utils/errors'
 import { cuisineLabels, difficultyLabels, unitLabels, visibilityLabels } from '../utils/labels'
 import { buildPatch } from '../utils/patch'
 import { canEdit } from '../utils/permissions'
@@ -26,6 +26,8 @@ import {
   emptyIngredientRow,
   emptyRecipeForm,
   emptyStepRow,
+  hasRecipeErrors,
+  mapRecipeFieldErrors,
   moveItem,
   recipeFormToPayload,
   recipeToForm,
@@ -34,6 +36,12 @@ import {
 
 function enumOptions(labels, { skipUnknown = true } = {}) {
   return Object.entries(labels).filter(([value]) => !(skipUnknown && value === 'UNKNOWN'))
+}
+
+const EMPTY_ERRORS = { fields: {}, ingredients: {}, steps: {} }
+
+function fieldClass(hasError) {
+  return `input ${hasError ? 'input-invalid' : ''}`
 }
 
 export default function RecipeFormPage() {
@@ -52,6 +60,7 @@ export default function RecipeFormPage() {
   const [initial, setInitial] = useState(null)
   const [bookId, setBookId] = useState(urlBookId)
   const [error, setError] = useState('')
+  const [errors, setErrors] = useState(EMPTY_ERRORS)
 
   const { data: categories = [] } = useGetCategoriesQuery()
 
@@ -90,6 +99,46 @@ export default function RecipeFormPage() {
 
   const change = (field) => (event) => {
     setForm((previous) => ({ ...previous, [field]: event.target.value }))
+    clearFieldError(field)
+  }
+
+  const clearFieldError = (field) => {
+    setErrors((previous) => {
+      if (!previous.fields[field]) {
+        return previous
+      }
+
+      const fields = { ...previous.fields }
+      delete fields[field]
+
+      return { ...previous, fields }
+    })
+  }
+
+  const clearIngredientError = (key) => {
+    setErrors((previous) => {
+      if (!previous.ingredients[key]) {
+        return previous
+      }
+
+      const ingredients = { ...previous.ingredients }
+      delete ingredients[key]
+
+      return { ...previous, ingredients }
+    })
+  }
+
+  const clearStepError = (key) => {
+    setErrors((previous) => {
+      if (!previous.steps[key]) {
+        return previous
+      }
+
+      const steps = { ...previous.steps }
+      delete steps[key]
+
+      return { ...previous, steps }
+    })
   }
 
   const updateRow = (listName, key, patch) => {
@@ -97,6 +146,12 @@ export default function RecipeFormPage() {
       ...previous,
       [listName]: previous[listName].map((row) => (row.key === key ? { ...row, ...patch } : row)),
     }))
+
+    if (listName === 'ingredients') {
+      clearIngredientError(key)
+    } else if (listName === 'steps') {
+      clearStepError(key)
+    }
   }
 
   const removeRow = (listName, key) => {
@@ -104,6 +159,12 @@ export default function RecipeFormPage() {
       ...previous,
       [listName]: previous[listName].filter((row) => row.key !== key),
     }))
+
+    if (listName === 'ingredients') {
+      clearIngredientError(key)
+    } else if (listName === 'steps') {
+      clearStepError(key)
+    }
   }
 
   const addRow = (listName, row) => {
@@ -111,46 +172,56 @@ export default function RecipeFormPage() {
   }
 
   /**
-   * Сохраняет PATCH. Ингредиенты отправляются в два шага: бэкенд вставляет новые строки
-   * раньше удаления старых и ловит уникальный индекс (см. BACKENDNEED.md), поэтому
-   * сначала очищаем список, затем отправляем полный. Когда бэкенд починят — шаг можно убрать.
+   * Сохраняет PATCH. Ингредиенты бэкенд теперь обновляет на месте,
+   * поэтому достаточно одного запроса (двухшаговый обход больше не нужен).
    */
-  const savePatch = async (patch) => {
-    const hasIngredients = Array.isArray(patch.ingredients) && patch.ingredients.length > 0
+  const savePatch = async (patch) => updateRecipe({ id, ...patch }).unwrap()
 
-    if (!hasIngredients) {
-      return updateRecipe({ id, ...patch }).unwrap()
+  /**
+   * Переносит серверные ошибки полей (`fieldErrors`) в состояние формы.
+   * @param {object} apiError ответ API
+   * @returns {boolean} удалось ли разложить ошибки по полям
+   */
+  const applyServerFieldErrors = (apiError) => {
+    const fieldErrors = getFieldErrors(apiError)
+
+    if (!fieldErrors) {
+      return false
     }
 
-    await updateRecipe({ id, ingredients: [] }).unwrap()
+    setErrors(mapRecipeFieldErrors(fieldErrors, form))
+    focusFirstInvalid()
+    return true
+  }
 
-    try {
-      return await updateRecipe({ id, ...patch }).unwrap()
-    } catch (error) {
-      try {
-        await updateRecipe({ id, ingredients: initial?.ingredients ?? [] }).unwrap()
-      } catch {
-        // восстановление не удалось — пользователь увидит исходную ошибку
+  const focusFirstInvalid = () => {
+    setTimeout(() => {
+      const element = document.querySelector('[aria-invalid="true"]')
+
+      if (element) {
+        element.focus({ preventScroll: true })
+        element.scrollIntoView({ block: 'center', behavior: 'smooth' })
       }
-      throw error
-    }
+    }, 0)
   }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
 
-    const validationError = validateRecipeForm(form)
-
-    if (validationError) {
-      setError(validationError)
-      return
-    }
+    const validation = validateRecipeForm(form)
 
     if (!isEdit && !bookId) {
-      setError('Выберите книгу, в которой будет рецепт')
+      validation.fields.book = 'Выберите книгу, в которой будет рецепт'
+    }
+
+    if (hasRecipeErrors(validation)) {
+      setErrors(validation)
+      focusFirstInvalid()
       return
     }
+
+    setErrors(EMPTY_ERRORS)
 
     try {
       if (isEdit) {
@@ -172,7 +243,9 @@ export default function RecipeFormPage() {
       dispatch(pushToast('Рецепт создан'))
       navigate(`/recipes/${created.id}`)
     } catch (apiError) {
-      setError(getApiErrorMessage(apiError))
+      if (!applyServerFieldErrors(apiError)) {
+        setError(getApiErrorMessage(apiError))
+      }
     }
   }
 
@@ -242,11 +315,19 @@ export default function RecipeFormPage() {
           <div className="card-body space-y-4">
             <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{heading}</h1>
 
-            <FormField label="Название" htmlFor="recipe-title">
+            <FormField
+              label="Название"
+              htmlFor="recipe-title"
+              required
+              error={errors.fields.title}
+            >
               <input
                 id="recipe-title"
-                className="input"
+                className={fieldClass(errors.fields.title)}
                 type="text"
+                aria-invalid={Boolean(errors.fields.title) || undefined}
+                aria-required="true"
+                required
                 value={form.title}
                 onChange={change('title')}
               />
@@ -271,11 +352,21 @@ export default function RecipeFormPage() {
                 Книга: {fixedBook?.title ?? `#${urlBookId}`}
               </p>
             ) : (
-              <FormField label="Книга" htmlFor="recipe-book" hint="Рецепт создаётся в вашей книге">
+              <FormField
+                label="Книга"
+                htmlFor="recipe-book"
+                required
+                hint="Рецепт создаётся в вашей книге"
+                error={errors.fields.book}
+              >
                 <SelectInput
                   id="recipe-book"
                   value={bookId}
-                  onChange={(event) => setBookId(event.target.value)}
+                  invalid={Boolean(errors.fields.book)}
+                  onChange={(event) => {
+                    setBookId(event.target.value)
+                    clearFieldError('book')
+                  }}
                 >
                   <option value="">Выберите книгу</option>
                   {books.map((book) => (
@@ -294,37 +385,47 @@ export default function RecipeFormPage() {
 
         <section className="card">
           <div className="card-body grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField label="Время, мин" htmlFor="recipe-time">
+            <FormField
+              label="Время, мин"
+              htmlFor="recipe-time"
+              required
+              error={errors.fields.time}
+            >
               <input
                 id="recipe-time"
-                className="input"
+                className={fieldClass(errors.fields.time)}
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"
+                aria-invalid={Boolean(errors.fields.time) || undefined}
+                aria-required="true"
+                required
                 value={form.time}
                 onChange={change('time')}
               />
             </FormField>
 
-            <FormField label="Порции" htmlFor="recipe-portions">
+            <FormField label="Порции" htmlFor="recipe-portions" error={errors.fields.portions}>
               <input
                 id="recipe-portions"
-                className="input"
+                className={fieldClass(errors.fields.portions)}
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"
+                aria-invalid={Boolean(errors.fields.portions) || undefined}
                 value={form.portions}
                 onChange={change('portions')}
               />
             </FormField>
 
-            <FormField label="Калории" htmlFor="recipe-calories">
+            <FormField label="Калории" htmlFor="recipe-calories" error={errors.fields.calories}>
               <input
                 id="recipe-calories"
-                className="input"
+                className={fieldClass(errors.fields.calories)}
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"
+                aria-invalid={Boolean(errors.fields.calories) || undefined}
                 value={form.calories}
                 onChange={change('calories')}
               />
@@ -391,60 +492,73 @@ export default function RecipeFormPage() {
               <p className="text-sm text-slate-500 dark:text-slate-400">Шагов пока нет.</p>
             ) : null}
 
-            {form.steps.map((step, index) => (
-              <div key={step.key} className="flex items-start gap-2">
-                <span className="mt-2 w-6 shrink-0 text-sm text-slate-500 dark:text-slate-400">
-                  {index + 1}.
-                </span>
-                <textarea
-                  className="input"
-                  rows={2}
-                  aria-label={`Шаг ${index + 1}`}
-                  value={step.description}
-                  onChange={(event) =>
-                    updateRow('steps', step.key, { description: event.target.value })
-                  }
-                />
-                <div className="mt-1 flex shrink-0 flex-col gap-1">
-                  <button
-                    type="button"
-                    className="btn btn-secondary px-2 py-1"
-                    aria-label="Поднять шаг"
-                    disabled={index === 0}
-                    onClick={() =>
-                      setForm((previous) => ({
-                        ...previous,
-                        steps: moveItem(previous.steps, index, -1),
-                      }))
-                    }
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary px-2 py-1"
-                    aria-label="Опустить шаг"
-                    disabled={index === form.steps.length - 1}
-                    onClick={() =>
-                      setForm((previous) => ({
-                        ...previous,
-                        steps: moveItem(previous.steps, index, 1),
-                      }))
-                    }
-                  >
-                    ↓
-                  </button>
+            {form.steps.map((step, index) => {
+              const stepError = errors.steps?.[step.key]
+
+              return (
+                <div key={step.key} className="space-y-1">
+                  <div className="flex items-start gap-2">
+                    <span className="mt-2 w-6 shrink-0 text-sm text-slate-500 dark:text-slate-400">
+                      {index + 1}.
+                    </span>
+                    <textarea
+                      className={`input ${stepError ? 'input-invalid' : ''}`}
+                      rows={2}
+                      aria-label={`Шаг ${index + 1}`}
+                      aria-invalid={Boolean(stepError) || undefined}
+                      value={step.description}
+                      onChange={(event) =>
+                        updateRow('steps', step.key, { description: event.target.value })
+                      }
+                    />
+                    <div className="mt-1 flex shrink-0 flex-col gap-1">
+                      <button
+                        type="button"
+                        className="btn btn-secondary px-2 py-1"
+                        aria-label="Поднять шаг"
+                        disabled={index === 0}
+                        onClick={() =>
+                          setForm((previous) => ({
+                            ...previous,
+                            steps: moveItem(previous.steps, index, -1),
+                          }))
+                        }
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary px-2 py-1"
+                        aria-label="Опустить шаг"
+                        disabled={index === form.steps.length - 1}
+                        onClick={() =>
+                          setForm((previous) => ({
+                            ...previous,
+                            steps: moveItem(previous.steps, index, 1),
+                          }))
+                        }
+                      >
+                        ↓
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary mt-1 shrink-0 px-2 py-1"
+                      aria-label="Удалить шаг"
+                      onClick={() => removeRow('steps', step.key)}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {stepError ? (
+                    <p role="alert" className="pl-8 text-xs text-red-600 dark:text-red-400">
+                      {stepError}
+                    </p>
+                  ) : null}
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary mt-1 shrink-0 px-2 py-1"
-                  aria-label="Удалить шаг"
-                  onClick={() => removeRow('steps', step.key)}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
+              )
+            })}
 
             <button type="button" className="btn btn-secondary" onClick={() => addRow('steps', emptyStepRow())}>
               Добавить шаг
@@ -460,55 +574,76 @@ export default function RecipeFormPage() {
               <p className="text-sm text-slate-500 dark:text-slate-400">Ингредиентов пока нет.</p>
             ) : null}
 
-            {form.ingredients.map((ingredient) => (
-              <div key={ingredient.key} className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                <div className="min-w-0 flex-1">
-                  <IngredientPicker
-                    value={ingredient.ingredientId ? { id: ingredient.ingredientId, name: ingredient.name } : null}
-                    onChange={(picked) =>
-                      updateRow('ingredients', ingredient.key, {
-                        ingredientId: picked?.id ?? null,
-                        name: picked?.name ?? '',
-                      })
-                    }
-                  />
+            {form.ingredients.map((ingredient) => {
+              const rowError = errors.ingredients?.[ingredient.key]
+
+              return (
+                <div key={ingredient.key} className="space-y-1">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                    <div className="min-w-0 flex-1">
+                      <IngredientPicker
+                        value={
+                          ingredient.ingredientId
+                            ? { id: ingredient.ingredientId, name: ingredient.name }
+                            : null
+                        }
+                        invalid={Boolean(rowError) && !ingredient.ingredientId}
+                        onInputChange={(text) =>
+                          updateRow('ingredients', ingredient.key, { name: text })
+                        }
+                        onChange={(picked) =>
+                          updateRow('ingredients', ingredient.key, {
+                            ingredientId: picked?.id ?? null,
+                            name: picked?.name ?? '',
+                          })
+                        }
+                      />
+                    </div>
+                    <input
+                      className={`input sm:w-28 ${rowError && ingredient.ingredientId ? 'input-invalid' : ''}`}
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      aria-label={`Количество для ${ingredient.name || 'ингредиента'}`}
+                      aria-invalid={Boolean(rowError) && Boolean(ingredient.ingredientId) || undefined}
+                      placeholder="Кол-во"
+                      value={ingredient.amount}
+                      onChange={(event) =>
+                        updateRow('ingredients', ingredient.key, { amount: event.target.value })
+                      }
+                    />
+                    <SelectInput
+                      className="sm:w-28"
+                      aria-label={`Единица для ${ingredient.name || 'ингредиента'}`}
+                      value={ingredient.unit}
+                      onChange={(event) =>
+                        updateRow('ingredients', ingredient.key, { unit: event.target.value })
+                      }
+                    >
+                      {Object.entries(unitLabels).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </SelectInput>
+                    <button
+                      type="button"
+                      className="btn btn-secondary shrink-0"
+                      aria-label="Удалить ингредиент"
+                      onClick={() => removeRow('ingredients', ingredient.key)}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {rowError ? (
+                    <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                      {rowError}
+                    </p>
+                  ) : null}
                 </div>
-                <input
-                  className="input sm:w-28"
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  aria-label={`Количество для ${ingredient.name || 'ингредиента'}`}
-                  placeholder="Кол-во"
-                  value={ingredient.amount}
-                  onChange={(event) =>
-                    updateRow('ingredients', ingredient.key, { amount: event.target.value })
-                  }
-                />
-                <SelectInput
-                  className="sm:w-28"
-                  aria-label={`Единица для ${ingredient.name || 'ингредиента'}`}
-                  value={ingredient.unit}
-                  onChange={(event) =>
-                    updateRow('ingredients', ingredient.key, { unit: event.target.value })
-                  }
-                >
-                  {Object.entries(unitLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </SelectInput>
-                <button
-                  type="button"
-                  className="btn btn-secondary shrink-0"
-                  aria-label="Удалить ингредиент"
-                  onClick={() => removeRow('ingredients', ingredient.key)}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
+              )
+            })}
 
             <button
               type="button"
@@ -543,13 +678,16 @@ export default function RecipeFormPage() {
           </p>
         ) : null}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className="btn btn-primary" disabled={isSaving}>
             {isSaving ? 'Сохраняем…' : isEdit ? 'Сохранить' : 'Создать рецепт'}
           </button>
           <Link to={backTo} className="btn btn-secondary">
             Отмена
           </Link>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Поля со <span className="text-red-600 dark:text-red-400">*</span> обязательны
+          </span>
         </div>
       </form>
     </div>

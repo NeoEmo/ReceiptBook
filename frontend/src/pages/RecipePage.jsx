@@ -13,7 +13,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getApiErrorMessage } from '../utils/errors'
 import { formatDateTime, formatMinutes } from '../utils/format'
 import { cuisineLabels, difficultyLabels, labelOf } from '../utils/labels'
-import { canEdit } from '../utils/permissions'
+import { canDelete, canEdit } from '../utils/permissions'
 import { ingredientAmount } from '../utils/recipe'
 
 function MetaItem({ label, value }) {
@@ -107,18 +107,18 @@ export default function RecipePage() {
         </div>
         <div className="flex flex-wrap gap-2 self-start">
           {canEdit(recipe, user) ? (
-            <>
-              <Link to={`/recipes/${recipe.id}/edit`} className="btn btn-secondary">
-                Редактировать
-              </Link>
-              <button
-                type="button"
-                className="btn bg-red-700 text-white hover:bg-red-800"
-                onClick={() => setConfirmOpen(true)}
-              >
-                Удалить
-              </button>
-            </>
+            <Link to={`/recipes/${recipe.id}/edit`} className="btn btn-secondary">
+              Редактировать
+            </Link>
+          ) : null}
+          {canDelete(recipe, user) ? (
+            <button
+              type="button"
+              className="btn bg-red-700 text-white hover:bg-red-800"
+              onClick={() => setConfirmOpen(true)}
+            >
+              Удалить
+            </button>
           ) : null}
           <Link to={`/books/${recipe.bookId}`} className="btn btn-secondary">
             К книге
