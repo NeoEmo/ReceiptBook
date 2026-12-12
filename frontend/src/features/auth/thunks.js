@@ -61,6 +61,8 @@ export const loginWithCredentials = (credentials) => async (dispatch) => {
   try {
     const user = await loadCurrentUser(dispatch)
     dispatch(setSession({ token, user }))
+    // списки могли быть загружены гостем: приватные записи появятся только после сброса кэша
+    dispatch(baseApi.util.resetApiState())
     return user
   } catch (error) {
     dispatch(endSession())
@@ -75,6 +77,7 @@ export const loginWithGoogle = (idToken) => async (dispatch) => {
   try {
     const user = await loadCurrentUser(dispatch)
     dispatch(setSession({ token, user }))
+    dispatch(baseApi.util.resetApiState())
     return user
   } catch (error) {
     dispatch(endSession())

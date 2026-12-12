@@ -1,5 +1,8 @@
 import { baseApi } from './baseApi'
 
+// Счётчик рецептов на странице книги меняется вместе со списком рецептов
+const BOOK_TAGS = ['Book']
+
 export const booksApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getBooks: build.query({
@@ -18,22 +21,15 @@ export const booksApi = baseApi.injectEndpoints({
     }),
     createBook: build.mutation({
       query: (body) => ({ url: '/books', method: 'POST', body }),
-      invalidatesTags: [{ type: 'Book', id: 'LIST' }],
+      invalidatesTags: BOOK_TAGS,
     }),
     updateBook: build.mutation({
       query: ({ id, ...body }) => ({ url: `/books/${id}`, method: 'PATCH', body }),
-      invalidatesTags: (result, error, { id }) => [
-        { type: 'Book', id },
-        { type: 'Book', id: 'LIST' },
-      ],
+      invalidatesTags: BOOK_TAGS,
     }),
     deleteBook: build.mutation({
       query: (id) => ({ url: `/books/${id}`, method: 'DELETE' }),
-      invalidatesTags: (result, error, id) => [
-        { type: 'Book', id },
-        { type: 'Book', id: 'LIST' },
-        { type: 'Recipe', id: 'LIST' },
-      ],
+      invalidatesTags: [...BOOK_TAGS, 'Recipe'],
     }),
   }),
 })
