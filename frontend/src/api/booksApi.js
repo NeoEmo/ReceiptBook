@@ -16,7 +16,32 @@ export const booksApi = baseApi.injectEndpoints({
       query: (id) => `/books/${id}`,
       providesTags: (result, error, id) => [{ type: 'Book', id }],
     }),
+    createBook: build.mutation({
+      query: (body) => ({ url: '/books', method: 'POST', body }),
+      invalidatesTags: [{ type: 'Book', id: 'LIST' }],
+    }),
+    updateBook: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/books/${id}`, method: 'PATCH', body }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: 'Book', id },
+        { type: 'Book', id: 'LIST' },
+      ],
+    }),
+    deleteBook: build.mutation({
+      query: (id) => ({ url: `/books/${id}`, method: 'DELETE' }),
+      invalidatesTags: (result, error, id) => [
+        { type: 'Book', id },
+        { type: 'Book', id: 'LIST' },
+        { type: 'Recipe', id: 'LIST' },
+      ],
+    }),
   }),
 })
 
-export const { useGetBooksQuery, useGetBookQuery } = booksApi
+export const {
+  useGetBooksQuery,
+  useGetBookQuery,
+  useCreateBookMutation,
+  useUpdateBookMutation,
+  useDeleteBookMutation,
+} = booksApi
