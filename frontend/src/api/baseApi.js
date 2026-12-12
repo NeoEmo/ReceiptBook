@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import { endSession, setToken } from '../features/auth/authSlice'
-import { refreshAccessToken } from '../features/auth/session'
+import { refreshAccessToken, sessionReady } from '../features/auth/session'
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: '/api',
@@ -30,6 +30,11 @@ function dropSession(api) {
 }
 
 async function baseQueryWithReauth(args, api, extraOptions) {
+  // первый запрос после F5 ждёт восстановления сессии, иначе приватные данные не найдены
+  if (api.getState().auth.status === 'unknown') {
+    await sessionReady
+  }
+
   const result = await rawBaseQuery(args, api, extraOptions)
 
   if (result.error?.status !== 401) {

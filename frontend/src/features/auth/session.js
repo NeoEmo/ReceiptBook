@@ -3,6 +3,17 @@ const REFRESH_URL = '/api/auth/refresh'
 
 let refreshPromise = null
 
+// Запросы вроде «приватная книга» не должны уходить до восстановления сессии:
+// иначе сервер ответит 404, потому что токена ещё нет.
+let resolveSessionReady
+export const sessionReady = new Promise((resolve) => {
+  resolveSessionReady = resolve
+})
+
+export function markSessionReady() {
+  resolveSessionReady()
+}
+
 // Кросс-табовый lock: ротация refresh-токена должна идти строго по одному запросу,
 // иначе второй запрос пришлёт уже использованный токен и сервер отзовёт всю сессию
 function withRefreshLock(run) {

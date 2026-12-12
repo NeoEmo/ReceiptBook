@@ -1,7 +1,7 @@
 import { authApi } from '../../api/authApi'
 import { baseApi } from '../../api/baseApi'
 import { endSession, markAnonymous, setNotice, setSession, setToken } from './authSlice'
-import { refreshAccessToken } from './session'
+import { markSessionReady, refreshAccessToken } from './session'
 
 async function loadCurrentUser(dispatch) {
   const request = dispatch(authApi.endpoints.getMe.initiate(undefined, { forceRefetch: true }))
@@ -15,6 +15,9 @@ async function loadCurrentUser(dispatch) {
 
 async function restoreSession(dispatch) {
   const token = await refreshAccessToken()
+  // отпускаем запросы страницы сразу после refresh: токен уже есть,
+  // а профиль догрузим следом (иначе getMe сам себя заждётся)
+  markSessionReady()
 
   if (!token) {
     dispatch(markAnonymous())
@@ -44,6 +47,7 @@ export const bootstrapSession = () => (dispatch) => {
   if (!bootstrapPromise) {
     bootstrapPromise = restoreSession(dispatch).finally(() => {
       bootstrapPromise = null
+      markSessionReady()
     })
   }
 
