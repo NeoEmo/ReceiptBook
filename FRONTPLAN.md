@@ -10,8 +10,9 @@
 
 > Обновляется вручную после каждого этапа. Этап закрыт, когда все пункты ✅ и выполнены критерии готовности.
 
-**Текущая точка:** этапы 0–3 закрыты. Есть полный CRUD книг и рецептов с пикерами тегов и ингредиентов,
-правами владельца и модалкой подтверждения удаления; дальше — этап 4 (полировка и упаковка).
+**Текущая точка:** все этапы фронтенда закрыты. Есть полный CRUD, аутентификация с refresh-сессией,
+адаптивные списки, тосты, ленивая загрузка маршрутов и упаковка в jar/Docker. Дальше — только
+ожидание бэкенда по открытым пунктам `BACKENDNEED.md` (ингредиенты, Google, HEAD, теги).
 
 | Этап | Статус | Прогресс | Основные блокеры |
 |---|---|---|---|
@@ -19,9 +20,10 @@
 | 1. Просмотр | ✅ готов | `██████████` 100% | — |
 | 2. Аутентификация | ✅ готов | `██████████` 100% | — |
 | 3. CRUD книг и рецептов | ✅ готов | `██████████` 100% | — |
-| 4. Полировка и упаковка | ⬜ не начат | `░░░░░░░░░░` 0% | — |
+| 4. Полировка и упаковка | ✅ готов | `██████████` 100% | — |
 
-**Ближайший шаг:** этап 4 — единые состояния загрузки/ошибок, адаптивность, README по запуску.
+**Ближайший шаг:** поддерживать проект и ждать бэкенд по `BACKENDNEED.md`; после починки
+ингредиентов убрать двухшаговое сохранение на фронте.
 
 ## 1. Цель и рамки
 
@@ -70,9 +72,10 @@ frontend/
 │  ├─ app/            # store.js, hooks.js
 │  ├─ api/            # baseApi.js, booksApi.js, recipesApi.js, authApi.js, dictionariesApi.js
 │  ├─ features/       # auth/ (authSlice, session, thunks), theme/ (themeSlice, ThemeToggle)
-│  ├─ components/     # Layout, ProtectedRoute, FormField, BooksTable, RecipeList, TagPicker, IngredientPicker, ConfirmDialog, Pagination, ...
+│  ├─ components/     # Layout, ProtectedRoute, ErrorBoundary, ToastHost, FormField, BooksTable, BooksList, BookCard, RecipeList, TagPicker, IngredientPicker, SelectInput, ConfirmDialog, Pagination, ...
 │  ├─ pages/          # BooksPage, BookPage, BookFormPage, RecipePage, RecipeFormPage, LoginPage, RegisterPage, ProfilePage, ...
-│  ├─ utils/          # format, labels, errors, patch, permissions, recipe, recipeForm
+│  ├─ hooks/          # usePageParam, useDebouncedValue, useDocumentTitle
+│  ├─ utils/          # format, labels, errors, patch, permissions, recipe, recipeForm, number
 │  └─ App.jsx, main.jsx, index.css
 ├─ index.html
 ├─ vite.config.js
@@ -159,9 +162,15 @@ frontend/
 
 ### Этап 4. Полировка и упаковка
 
-- ⬜ Единые загрузки/ошибки/пустые состояния, адаптивность таблиц.
-- ⬜ `npm run build`, README-раздел по запуску фронтенда.
-- ⬜ (Позже, этап 6 `PLAN.md`) сборка `frontend/dist` в `src/main/resources/static` и SPA-fallback.
+- ✅ Единые загрузки/ошибки/пустые состояния: `ErrorBoundary` на корне, 404 книг и рецептов
+  в виде карточек, понятные тексты ошибок, тосты об успешных действиях.
+- ✅ Адаптивность: книги — таблица на `md+` и карточки на телефоне, у таблиц горизонтальный
+  скролл, поля 16px на узких экранах, модалка со скроллом и блокировкой фона.
+- ✅ Мелочи: заголовки вкладок, `theme-color` под тему, микродинамика кнопок и модалки,
+  поддержка `prefers-reduced-motion`.
+- ✅ `npm run build` + `npm test`, README: запуск, тесты, браузеры, jar и Docker.
+- ✅ (Сделано бэкендом) `frontend/dist` в `src/main/resources/static`, SPA-fallback,
+  Dockerfile и `HEALTHCHECK`.
 
 **Готово, когда:** `npm run build` проходит, README описывает запуск двух процессов.
 
@@ -228,6 +237,7 @@ frontend/
 - В `betaVision` есть поля, которых нет в API (иконки, рейтинг) — не выводим.
 - Фильтры сверх минимума (`q`, `authorId`, `tagId`, `difficulty`, `cuisine`) — по мере надобности.
 - Интеграция в один jar отложена до этапа 6 backend-плана.
+  **Сделано бэкендом:** `dist` встроен в `bootJar`, SPA-fallback и `HEALTHCHECK` есть.
 - `RecipePatchDTO` не содержит `bookId` — перенести рецепт в другую книгу нельзя,
   в форме книги это поле только для чтения.
 - Обновление ингредиентов на бэкенде падает на уникальном индексе (вставка раньше удаления):
@@ -245,6 +255,8 @@ frontend/
 3. ✅ Read-only экраны книг, книги, рецепта, страницы тега.
 4. ✅ Тег по id: `GET /api/tags/{id}` вместо `?title=`.
 5. ✅ Вход/регистрация, bootstrap refresh-сессии, `ProtectedRoute`, профиль.
-6. ✅ Vitest: unit-тесты на `authSlice`, `tagPath`, `getApiErrorMessage`.
+6. ✅ Vitest: unit-тесты на слайсы, утилиты и парсинг форм (70 тестов).
 7. ✅ CRUD книг и рецептов: формы, пикеры, права владельца, удаление с подтверждением.
-8. Полировка и упаковка (этап 4).
+8. ✅ Полировка и упаковка (этап 4): адаптивность, тосты, ленивые маршруты, документация.
+
+Фронтенд-план закрыт. Открытые вопросы теперь только на стороне бэкенда — см. `BACKENDNEED.md`.
