@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import FormField from '../components/FormField'
 import GoogleSignInButton from '../components/GoogleSignInButton'
+import PasswordInput from '../components/PasswordInput'
 import { selectAuthStatus } from '../features/auth/authSlice'
 import { loginWithGoogle, registerAndLogin } from '../features/auth/thunks'
 import { getApiErrorMessage } from '../utils/errors'
@@ -116,10 +117,8 @@ export default function RegisterPage() {
               htmlFor="register-password"
               hint="Минимум 8 символов"
             >
-              <input
+              <PasswordInput
                 id="register-password"
-                className="input"
-                type="password"
                 autoComplete="new-password"
                 value={values.password}
                 onChange={change('password')}
@@ -127,10 +126,8 @@ export default function RegisterPage() {
             </FormField>
 
             <FormField label="Пароль ещё раз" htmlFor="register-confirm">
-              <input
+              <PasswordInput
                 id="register-confirm"
-                className="input"
-                type="password"
                 autoComplete="new-password"
                 value={values.confirmPassword}
                 onChange={change('confirmPassword')}

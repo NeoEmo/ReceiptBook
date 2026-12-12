@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import FormField from '../components/FormField'
 import GoogleSignInButton from '../components/GoogleSignInButton'
+import PasswordInput from '../components/PasswordInput'
 import { selectAuthNotice, selectAuthStatus } from '../features/auth/authSlice'
 import { loginWithCredentials, loginWithGoogle } from '../features/auth/thunks'
 import { getApiErrorMessage } from '../utils/errors'
@@ -96,10 +97,8 @@ export default function LoginPage() {
             </FormField>
 
             <FormField label="Пароль" htmlFor="login-password">
-              <input
+              <PasswordInput
                 id="login-password"
-                className="input"
-                type="password"
                 autoComplete="current-password"
                 value={values.password}
                 onChange={change('password')}

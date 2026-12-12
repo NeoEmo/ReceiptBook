@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useUpdateMeMutation } from '../api/authApi'
 import { baseApi } from '../api/baseApi'
 import FormField from '../components/FormField'
+import PasswordInput from '../components/PasswordInput'
 import { endSession, selectUser, setNotice, setUser } from '../features/auth/authSlice'
 import { getApiErrorMessage } from '../utils/errors'
 import { labelOf, roleLabels } from '../utils/labels'
@@ -136,10 +137,8 @@ export default function ProfilePage() {
               htmlFor="profile-password"
               hint="Оставьте пустым, чтобы не менять. Минимум 8 символов."
             >
-              <input
+              <PasswordInput
                 id="profile-password"
-                className="input"
-                type="password"
                 autoComplete="new-password"
                 value={values.password}
                 onChange={change('password')}
@@ -152,10 +151,8 @@ export default function ProfilePage() {
                 htmlFor="profile-current-password"
                 hint="Нужен для смены email или пароля."
               >
-                <input
+                <PasswordInput
                   id="profile-current-password"
-                  className="input"
-                  type="password"
                   autoComplete="current-password"
                   value={values.currentPassword}
                   onChange={change('currentPassword')}
